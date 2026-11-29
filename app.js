@@ -1322,8 +1322,17 @@ function storePricesReady(store) {
   return entry?.status === "ready" || entry?.status === "error";
 }
 
+/* The catalogue id a product is ranged and stocked under at a chain: demo
+   staples carry their own id but are stocked as the real pack they match. */
+function catalogueIdFor(productId, store) {
+  const product = PRODUCT_MAP.get(productId);
+  if (!product || !store) return null;
+  return product.source === "catalogue" ? productId : demoSkuId(productId, store.chain);
+}
+
 /* A real branch price wins over the island base price. Only prices that differ
-   are stored, so a missing override means the base list is correct. */
+   are stored, so a missing override means the base list applies — unless the
+   branch's own range says it does not sell the pack. */
 function storePriceOverrideFor(productId, store) {
   const entry = storePriceEntry(store);
   if (!entry) return null;
@@ -1348,6 +1357,10 @@ function importedPrice(productId, storeId) {
   }
   const override = storePriceOverrideFor(productId, store);
   if (override) return override;
+  // The branch's own range settles what it sells. When it says the pack is not
+  // there, the island base price is not a price you can pay at that branch, so
+  // it must not stand in as one.
+  if (branchStocks(catalogueIdFor(productId, store), store) === false) return null;
   const price = zonePriceFor(productId, store);
   if (price) {
     return {
@@ -1426,7 +1439,7 @@ function knownUnavailable(productId, storeId) {
   // if the range pull missed it.
   if (checkedPrice(productId, storeId)) return false;
   const skuId = demoSkuId(productId, store.chain);
-  const catalogueId = product.source === "catalogue" ? productId : skuId;
+  const catalogueId = catalogueIdFor(productId, store);
   if (catalogueId) {
     const stocked = branchStocks(catalogueId, store);
     if (stocked !== null) return !stocked;
