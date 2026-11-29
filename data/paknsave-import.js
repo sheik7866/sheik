@@ -1,6 +1,6 @@
 /* A small, dated PAK'nSAVE price import.
    Shelf prices were read from PAK'nSAVE's public online store pages for the
-   Mt Albert store on 2026-11-29, one category page at a time. Only products
+   Mt Albert store on 2026-11-30, one category page at a time. Only products
    that matched a demo staple like-for-like were kept, so 28 of 34 demo
    products have a real shelf price; everything else stays an estimate.
    These are one store's prices on one day: treat them as dated, not live. */
@@ -8,8 +8,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
   storeId: "paknsave",
   store: "PAK'nSAVE",
   branch: "Mt Albert",
-  fetchedAt: "2026-11-29",
-  checkedAt: "2026-11-28T17:54:05.365Z",
+  fetchedAt: "2026-11-30",
+  checkedAt: "2026-11-29T16:24:54.904Z",
   source: "https://www.paknsave.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -57,15 +57,15 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "pasta-500": {
       name: "Diamond Spaghetti Pasta",
       size: "500g",
-      price: 2.69,
-      unit: "$0.54/100g",
+      price: 2.39,
+      unit: "$0.48/100g",
       sku: "5002634_ea_000pns",
     },
     "beans-420": {
       name: "Wattie's Baked Beans In Tomato Sauce",
       size: "420g",
-      price: 1.89,
-      unit: "$0.45/100g",
+      price: 2.39,
+      unit: "$0.57/100g",
       sku: "5001949_ea_000pns",
     },
     "rice-1kg": {
@@ -106,22 +106,22 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "chocolate-180": {
       name: "Cadbury Dairy Milk Chocolate Block",
       size: "180g",
-      price: 5.89,
-      unit: "$3.27/100g",
+      price: 4.39,
+      unit: "$2.44/100g",
       sku: "5249650_ea_000pns",
     },
     "laundry-1kg": {
       name: "Surf Tropical Laundry Powder",
       size: "1kg",
-      price: 3.99,
-      unit: "$0.40/100g",
+      price: 5.69,
+      unit: "$0.57/100g",
       sku: "5210255_ea_000pns",
     },
     "dish-1l": {
       name: "Ecostore Lemon Dish Liquid",
       size: "1L",
-      price: 7.89,
-      unit: "$0.79/100ml",
+      price: 5.69,
+      unit: "$0.57/100ml",
       sku: "5018250_ea_000pns",
     },
     "carrots-kg": {
@@ -169,15 +169,15 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "tomatoes-kg": {
       name: "Loose Red Tomatoes",
       size: "1kg",
-      price: 2.99,
-      unit: "$2.99/1kg",
+      price: 2.49,
+      unit: "$2.49/1kg",
       sku: "5040098_kgm_000pns",
     },
     "bacon-250": {
       name: "Grandpa's Meat & Bacon Co. Manuka Smoked Streaky Bacon",
       size: "250g",
-      price: 7.19,
-      unit: "$28.76/1kg",
+      price: 5,
+      unit: "$20.00/1kg",
       sku: "5033086_ea_000pns",
     },
     "tea-100": {
@@ -197,15 +197,15 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "juice-1l": {
       name: "Keri Juice Kitchen Premium Orange Juice",
       size: "1L",
-      price: 2.89,
-      unit: "$2.89/1L",
+      price: 3.69,
+      unit: "$3.69/1L",
       sku: "5006676_ea_000pns",
     },
     "toothpaste": {
       name: "Oral-B Pro Health Advanced Whitening Mint Toothpaste",
       size: "110g",
-      price: 4.99,
-      unit: "$4.54/100g",
+      price: 2.69,
+      unit: "$2.45/100g",
       sku: "5208179_ea_000pns",
     },
   },
