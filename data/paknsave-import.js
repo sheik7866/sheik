@@ -1,6 +1,6 @@
 /* A small, dated PAK'nSAVE price import.
    Shelf prices were read from PAK'nSAVE's public online store pages for the
-   Mt Albert store on 2026-11-30, one category page at a time. Only products
+   Mt Albert store on 2026-12-01, one category page at a time. Only products
    that matched a demo staple like-for-like were kept, so 28 of 34 demo
    products have a real shelf price; everything else stays an estimate.
    These are one store's prices on one day: treat them as dated, not live. */
@@ -8,8 +8,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
   storeId: "paknsave",
   store: "PAK'nSAVE",
   branch: "Mt Albert",
-  fetchedAt: "2026-11-30",
-  checkedAt: "2026-11-29T16:24:54.904Z",
+  fetchedAt: "2026-12-01",
+  checkedAt: "2026-11-30T19:27:37.251Z",
   source: "https://www.paknsave.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -92,8 +92,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "icecream-2l": {
       name: "Tip Top Creamy Vanilla Ice Cream",
       size: "2L",
-      price: 5.49,
-      unit: "$0.27/100ml",
+      price: 7.49,
+      unit: "$0.37/100ml",
       sku: "5027951_ea_000pns",
     },
     "chips-150": {
