@@ -1,6 +1,6 @@
 /* A small, dated PAK'nSAVE price import.
    Shelf prices were read from PAK'nSAVE's public online store pages for the
-   Mt Albert store on 2026-12-02, one category page at a time. Only products
+   Mt Albert store on 2026-12-03, one category page at a time. Only products
    that matched a demo staple like-for-like were kept, so 28 of 34 demo
    products have a real shelf price; everything else stays an estimate.
    These are one store's prices on one day: treat them as dated, not live. */
@@ -8,8 +8,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
   storeId: "paknsave",
   store: "PAK'nSAVE",
   branch: "Mt Albert",
-  fetchedAt: "2026-12-02",
-  checkedAt: "2026-12-01T20:58:13.632Z",
+  fetchedAt: "2026-12-03",
+  checkedAt: "2026-12-03T07:16:29.791Z",
   source: "https://www.paknsave.co.nz/shop/category/",
   items: {
     "milk-2l": {
