@@ -16,6 +16,9 @@
   its leading zero) must render and decode as EAN-13 0050000426942, and a pack
   picked out of a duplicated bakery listing (Apricot & Walnut Muffins 6pk) must
   carry the code belonging to its own spelling rather than its twin's.
+  Deal checks pick their example from the live catalogue, which changes every
+  day; a deal shape the day's catalogues do not carry is reported and skipped
+  instead of failing the run, and every shape that is there is checked in full.
   It also checks quantity-aware multi-buy totals, limited single-item specials
   at PAK'nSAVE and New World (including units beyond their limit reverting to
   shelf price and a limit shared across two PAK'nSAVE products), the club-card
@@ -98,6 +101,20 @@ const step = (message) => {
 };
 const normalize = (value) => value.replace(/\s+/g, " ").trim();
 const money = (cents) => `$${(Number(cents) / 100).toFixed(2)}`;
+const brandOrName = (group) =>
+  group.products.every((product) => product.brand === group.products[0].brand)
+    ? group.products[0].brand
+    : group.products[0].name;
+
+// Deal checks pick their example from the live catalogue, and the catalogues
+// change every day. A shape today's data does not carry is reported and skipped
+// so a successful refresh is not turned into a failed run; a shape that is there
+// is still checked in full.
+const skippedChecks = [];
+const skipCheck = (check, reason) => {
+  skippedChecks.push(`${check}: ${reason}`);
+  console.log(`[smoke] skipped ${check}: ${reason}`);
+};
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // The tab bar only exists on phone widths; desktop layouts show every panel at
@@ -114,6 +131,32 @@ async function currentDeals(page) {
       throw new Error("the catalogue is not loaded");
     }
     const bySku = new Map(catalogue.items.map((row) => [row[0], row]));
+    // A deal only shows on a card when the selected branch's own range stocks
+    // the pack, so a candidate that branch's coverage says it does not sell is
+    // no use to any of the checks below. A branch missing from the last pull
+    // answers null and leaves the catalogue price to decide, as the app does.
+    const coverage = window.GROCER_COVERAGE;
+    const coverageStores = window.GROCER_STORES?.stores || [];
+    const coveragePosition = new Map(
+      (coverage?.ids || []).map((id, index) => [String(id).toUpperCase(), index])
+    );
+    const coverageBits = new Map();
+    const branchStocks = (sku, brand, branch) => {
+      const store = coverageStores.find((row) => row.brand === brand && row.branch === branch);
+      const index = coveragePosition.get(String(sku).toUpperCase());
+      if (!store || index == null) return null;
+      let bits = coverageBits.get(store.id);
+      if (bits === undefined) {
+        const entry = coverage?.branches?.[store.id];
+        bits = entry?.bits
+          ? Uint8Array.from(atob(entry.bits), (char) => char.charCodeAt(0))
+          : null;
+        coverageBits.set(store.id, bits);
+      }
+      if (!bits) return null;
+      return (bits[index >> 3] & (0x80 >> (index & 7))) !== 0;
+    };
+    const carried = (sku, brand, branch) => branchStocks(sku, brand, branch) !== false;
     const groupDeals = (zoneName, shelfIndex) => {
       const groups = new Map();
       for (const [sku, deal] of Object.entries(catalogue.zones[zoneName]?.deals || {})) {
@@ -153,6 +196,7 @@ async function currentDeals(page) {
       if (!Number.isInteger(qty) || qty < 2 || qty > 6) continue;
       if (!(price > 0) || !(pns > 0) || !(nw > 0)) continue;
       if (deal[2] === 1 || pns * qty <= price) continue;
+      if (!carried(sku, "pns", "Mt Albert")) continue;
       multi.push({ sku, name: row[1], qty, price, pns, nw });
     }
     const club = [];
@@ -166,6 +210,7 @@ async function currentDeals(page) {
       if (!(price < pns) || !(price < nw)) continue;
       const pnsDeal = catalogue.zones["pns-ni"]?.deals?.[sku];
       if (pnsDeal && Number(pnsDeal[0]) >= 2 && Number(pnsDeal[1]) > 0) continue;
+      if (!carried(sku, "nw", "Point Chevalier")) continue;
       club.push({ sku, name: row[1], price, pns, nw });
     }
     // Price another selected store's line exactly as the app would at this
@@ -197,6 +242,7 @@ async function currentDeals(page) {
       if (qty !== 1 || deal[2] === 1 || deal[6] !== 1 || !(limit >= 2 && limit <= 12)) continue;
       if (!(price > 0) || !(shelf > 0) || !(price < shelf)) continue;
       if (shelf - price < 50) continue;
+      if (!carried(sku, "pns", "Mt Albert")) continue;
       // Keep Mt Albert the cheapest store at one unit, at the limit and one
       // unit past it, so the card, list, totals panel and receipt all feature
       // this mix & match special rather than the other store.
@@ -237,6 +283,7 @@ async function currentDeals(page) {
         .filter((product) => product.shelf === group.shelf)
         .sort((a, b) => a.name.localeCompare(b.name));
       if (products.length < 2) continue;
+      if (!products.every((product) => carried(product.sku, "pns", "Mt Albert"))) continue;
       const [a, b] = products;
       const qtyEach = Math.floor(group.limit / 2) + 1;
       const totalQty = qtyEach * 2;
@@ -292,6 +339,7 @@ async function currentDeals(page) {
       if (qty !== 1 || deal[2] === 1 || deal[6] !== 1 || !(limit >= 2 && limit <= 12)) continue;
       if (!(price > 0) || !(shelf > 0) || !(price < shelf)) continue;
       if (shelf - price < 50) continue;
+      if (!carried(sku, "nw", "Ilam")) continue;
       // Keep New World Ilam the cheapest store at one unit, at the limit and
       // one unit past it, so the card, list and receipt all feature this deal.
       if (!(lineTotal(sku, "pns-ni", 6, 1) > price)) continue;
@@ -315,6 +363,7 @@ async function currentDeals(page) {
           !group.isClub && group.limit === 0 && group.qty >= 2 && group.qty <= 3 && group.products.length >= 2
       )
       .filter((group) => uniformShelf(group) && group.products[0].shelf * group.qty > group.price)
+      .filter((group) => group.products.every((product) => carried(product.sku, "pns", "Mt Albert")))
       .sort((a, b) => a.qty - b.qty || a.groupId.localeCompare(b.groupId))[0];
     if (pool) pool.products = pool.products.slice(0, 2);
     const limited = nwGroups
@@ -323,6 +372,9 @@ async function currentDeals(page) {
           group.isClub && group.qty === 1 && group.limit > 0 && group.limit < 6 && group.products.length >= 3
       )
       .filter((group) => uniformShelf(group) && group.price < group.products[0].shelf)
+      .filter((group) =>
+        group.products.every((product) => carried(product.sku, "nw", "Point Chevalier"))
+      )
       .sort((a, b) => a.limit - b.limit || a.groupId.localeCompare(b.groupId))[0];
     if (limited) limited.products = limited.products.slice(0, 3);
     const byName = (a, b) => a.name.localeCompare(b.name);
@@ -867,716 +919,772 @@ async function main() {
 
     step("choosing current deals from the live catalogue");
     const deals = await currentDeals(page);
-    assert(deals.multi.length > 0, "no current PAK'nSAVE multi-buy deal found in the catalogue");
-    assert(deals.club.length > 0, "no current New World club deal found in the catalogue");
-    assert(deals.pool, "no current assorted PAK'nSAVE multi-buy group found in the catalogue");
-    assert(
-      deals.limited,
-      "no current New World club group with a shared limit found in the catalogue"
-    );
-    assert(
-      deals.single,
-      "no current PAK'nSAVE mix & match single-item special with a limit found in the catalogue"
-    );
-    assert(
-      deals.pnsPair,
-      "no current PAK'nSAVE mix & match promotion shared by two products found in the catalogue"
-    );
-    assert(
-      deals.nwSingle,
-      "no current New World mix & match single-item special with a limit found in the catalogue"
-    );
-    const multiDeal = deals.multi[0];
-    const clubDeal = deals.club[0];
+    const multiDeal = deals.multi[0] || null;
+    const clubDeal = deals.club[0] || null;
     const poolGroup = deals.pool;
     const limitedGroup = deals.limited;
     const singleDeal = deals.single;
     const pairDeal = deals.pnsPair;
     const nwSingleDeal = deals.nwSingle;
-    const limitedLabel = limitedGroup.products.every(
-      (product) => product.brand === limitedGroup.products[0].brand
-    )
-      ? limitedGroup.products[0].brand
-      : limitedGroup.products[0].name;
-    console.log(
-      `[smoke] current multi-buy: ${multiDeal.name} (${multiDeal.qty} for ${money(multiDeal.price)})`
-    );
-    console.log(`[smoke] current club deal: ${clubDeal.name} (${money(clubDeal.price)} with club card)`);
-    console.log(
-      `[smoke] current assorted group: ${poolGroup.products
-        .map((product) => product.name)
-        .join(" + ")} (${poolGroup.qty} for ${money(poolGroup.price)})`
-    );
-    console.log(
-      `[smoke] current shared limit: ${limitedLabel} (${limitedGroup.limit} units at ${money(
-        limitedGroup.price
-      )})`
-    );
-    console.log(
-      `[smoke] current single-item special: ${singleDeal.name} (${money(
-        singleDeal.price
-      )}, limit ${singleDeal.limit}, shelf ${money(singleDeal.shelf)})`
-    );
-    console.log(
-      `[smoke] current shared mix & match limit: ${pairDeal.products
-        .map((product) => product.name)
-        .join(" + ")} (${pairDeal.limit} units at ${money(pairDeal.price)})`
-    );
-    console.log(
-      `[smoke] current New World single-item special: ${nwSingleDeal.name} (${money(
-        nwSingleDeal.price
-      )}, limit ${nwSingleDeal.limit}, shelf ${money(nwSingleDeal.shelf)})`
-    );
-
-    step("checking multi-buy and club-card shelf tags");
-    const multiCard = await searchProduct(page, { name: multiDeal.name, sku: multiDeal.sku });
-    assert(
-      multiCard.includes("Multi-buy"),
-      `PAK'nSAVE multi-buy badge missing: ${multiCard}`
-    );
-    const multiTerm = `Multi-buy ${multiDeal.qty} for ${money(multiDeal.price)}`;
-    await page.locator(`#product-grid [data-product="${multiDeal.sku}"]`).click();
-    await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
-    const multiDialog = normalize(await page.locator("#product-dialog").innerText());
-    assert(
-      multiDialog.includes(multiTerm) && multiDialog.includes("each"),
-      `multi-buy terms missing from the price dialog: ${multiDialog}`
-    );
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
-
-    await searchProduct(page, { name: clubDeal.name, sku: clubDeal.sku });
-    await page.locator(`#product-grid [data-product="${clubDeal.sku}"]`).click();
-    await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
-    const clubDialog = normalize(await page.locator("#product-dialog").innerText());
-    assert(
-      clubDialog.includes("Club member") && clubDialog.includes("with club card"),
-      `club-card price missing from the price dialog: ${clubDialog}`
-    );
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
-
-    step("checking quantity-aware multi-buy basket totals");
-    await searchProduct(page, { name: multiDeal.name, sku: multiDeal.sku });
-    await addToList(page, multiDeal.sku, 1);
-    const multiRow = page.locator(`#list-items [data-row="${multiDeal.sku}"]`);
-    for (let units = 1; units < multiDeal.qty; units += 1) {
-      await multiRow.locator('[data-step="1"]').click();
+    if (multiDeal) {
+      console.log(
+        `[smoke] current multi-buy: ${multiDeal.name} (${multiDeal.qty} for ${money(multiDeal.price)})`
+      );
     }
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: multiDeal.sku, qty: multiDeal.qty },
-      { timeout: 5000 }
-    );
-    const multiTotals = normalize(await page.locator("#totals").innerText());
-    const multiTotal = money(multiDeal.price);
-    const multiOther = money(multiDeal.nw * multiDeal.qty);
-    const multiSaving = money(multiDeal.pns * multiDeal.qty - multiDeal.price);
-    assert(multiTotals.includes(multiTotal), `multi-buy total for PAK'nSAVE missing: ${multiTotals}`);
-    assert(multiTotals.includes(multiOther), `multi-buy comparison total missing: ${multiTotals}`);
-    assert(
-      new RegExp(`saves ${escapeRegExp(multiSaving)}`, "i").test(multiTotals),
-      `multi-buy savings missing: ${multiTotals}`
-    );
-    const multiListText = normalize(await page.locator("#list-items").innerText());
-    assert(
-      multiListText.includes(`Multi-buy ${multiDeal.qty} for ${multiTotal} applied`),
-      `quantity-aware deal not shown in the list: ${multiListText}`
-    );
-
-    await page.click("#clear-list");
-    await page.waitForFunction(
-      () => document.querySelectorAll("#list-items .list-item").length === 0,
-      null,
-      { timeout: 5000 }
-    );
-
-    step("checking the club-card toggle and basket pricing");
-    await searchProduct(page, { name: clubDeal.name, sku: clubDeal.sku });
-    await addToList(page, clubDeal.sku, 1);
-    const clubPrice = money(clubDeal.price);
-    const clubSaving = money(clubDeal.nw - clubDeal.price);
-    const clubOffTotal = money(Math.min(clubDeal.pns, clubDeal.nw));
-    let clubTotals = normalize(await page.locator("#totals").innerText());
-    assert(
-      clubTotals.includes(clubOffTotal),
-      `club price applied while toggle was off: ${clubTotals}`
-    );
-    assert(
-      clubTotals.includes("Club card is off"),
-      `club-card-off note missing from totals: ${clubTotals}`
-    );
-    await page.locator("label.club-toggle").click();
-    await page.waitForFunction(() => document.querySelector("#club-toggle")?.checked, null, {
-      timeout: 5000,
-    });
-    await page.waitForFunction(
-      (expected) => document.querySelector("#totals")?.textContent.includes(expected),
-      clubPrice,
-      { timeout: 5000 }
-    );
-    clubTotals = normalize(await page.locator("#totals").innerText());
-    assert(clubTotals.includes(clubPrice), `club-card total not applied: ${clubTotals}`);
-    assert(
-      clubTotals.includes(money(clubDeal.pns)),
-      `shelf comparison missing: ${clubTotals}`
-    );
-    assert(clubTotals.includes("Club-card prices applied."), `club-card-on note missing: ${clubTotals}`);
-    assert(
-      new RegExp(`saves ${escapeRegExp(clubSaving)}`, "i").test(clubTotals),
-      `club-card savings missing: ${clubTotals}`
-    );
-
-    await page.click("#receipt-button");
-    await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
-    const dealReceipt = normalize(await page.locator("#receipt-body").innerText());
-    assert(
-      dealReceipt.includes(`Club member ${clubPrice}`),
-      `receipt is missing the club deal: ${dealReceipt}`
-    );
-    assert(dealReceipt.includes(clubPrice), `receipt total is not club-priced: ${dealReceipt}`);
-    assert(
-      dealReceipt.includes(`deals save ${clubSaving}`),
-      `receipt is missing deal savings: ${dealReceipt}`
-    );
-    const expectedReceiptDate = await page.evaluate(() =>
-      new Intl.DateTimeFormat("en-NZ", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "Pacific/Auckland",
-      }).format(new Date())
-    );
-    assert(
-      dealReceipt.includes(`${expectedReceiptDate} · Interactive demo`),
-      `receipt is not dated ${expectedReceiptDate} in Auckland: ${dealReceipt}`
-    );
-    assert(
-      dealReceipt.includes(`Imported shelf prices dated ${expectedImportDates.long}`),
-      `receipt import date is not ${expectedImportDates.long} in Auckland: ${dealReceipt}`
-    );
-    await page.click("[data-close-receipt]");
-    await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
-
-    await page.locator("label.club-toggle").click();
-    await page.waitForFunction(() => !document.querySelector("#club-toggle")?.checked, null, {
-      timeout: 5000,
-    });
-    await page.click("#clear-list");
-    await page.waitForFunction(
-      () => document.querySelectorAll("#list-items .list-item").length === 0,
-      null,
-      { timeout: 5000 }
-    );
-
-    step("checking an assorted multi-buy shared across different products");
-    const [poolA, poolB] = poolGroup.products;
-    await searchProduct(page, { name: poolA.name, sku: poolA.sku });
-    await addToList(page, poolA.sku, 1);
-    await searchProduct(page, { name: poolB.name, sku: poolB.sku });
-    await addToList(page, poolB.sku, 2);
-    const poolBRow = page.locator(`#list-items [data-row="${poolB.sku}"]`);
-    for (let units = 1; units < poolGroup.qty - 1; units += 1) {
-      await poolBRow.locator('[data-step="1"]').click();
+    if (clubDeal) {
+      console.log(
+        `[smoke] current club deal: ${clubDeal.name} (${money(clubDeal.price)} with club card)`
+      );
     }
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: poolB.sku, qty: poolGroup.qty - 1 },
-      { timeout: 5000 }
-    );
-    const pooledTotals = normalize(await page.locator("#totals").innerText());
-    const poolTerm = `Multi-buy ${poolGroup.qty} for ${money(poolGroup.price)}`;
-    const poolSaving = money(poolGroup.products[0].shelf * poolGroup.qty - poolGroup.price);
-    assert(
-      pooledTotals.includes(money(poolGroup.price)),
-      `assorted multi-buy did not pool across products: ${pooledTotals}`
-    );
-    assert(
-      new RegExp(`saves ${escapeRegExp(poolSaving)}`, "i").test(pooledTotals),
-      `assorted multi-buy savings missing: ${pooledTotals}`
-    );
-    assert(
-      /assorted multi-buy at/i.test(pooledTotals) &&
-        new RegExp(escapeRegExp(poolA.name), "i").test(pooledTotals) &&
-        new RegExp(escapeRegExp(poolB.name), "i").test(pooledTotals),
-      `assorted group did not name the products that formed it: ${pooledTotals}`
-    );
-    assert(
-      /no shared limit/i.test(pooledTotals),
-      `assorted group did not report its shared limit: ${pooledTotals}`
-    );
-    const pooledList = normalize(await page.locator("#list-items").innerText());
-    assert(
-      (pooledList.match(new RegExp(`${escapeRegExp(poolTerm)} applied`, "g")) || []).length === 2,
-      `assorted multi-buy was not applied to both products: ${pooledList}`
-    );
-    await page.click("#clear-list");
-    await page.waitForFunction(
-      () => document.querySelectorAll("#list-items .list-item").length === 0,
-      null,
-      { timeout: 5000 }
-    );
+    if (poolGroup) {
+      console.log(
+        `[smoke] current assorted group: ${poolGroup.products
+          .map((product) => product.name)
+          .join(" + ")} (${poolGroup.qty} for ${money(poolGroup.price)})`
+      );
+    }
+    if (limitedGroup) {
+      console.log(
+        `[smoke] current shared limit: ${brandOrName(limitedGroup)} (${limitedGroup.limit} units at ${money(
+          limitedGroup.price
+        )})`
+      );
+    }
+    if (singleDeal) {
+      console.log(
+        `[smoke] current single-item special: ${singleDeal.name} (${money(
+          singleDeal.price
+        )}, limit ${singleDeal.limit}, shelf ${money(singleDeal.shelf)})`
+      );
+    }
+    if (pairDeal) {
+      console.log(
+        `[smoke] current shared mix & match limit: ${pairDeal.products
+          .map((product) => product.name)
+          .join(" + ")} (${pairDeal.limit} units at ${money(pairDeal.price)})`
+      );
+    }
+    if (nwSingleDeal) {
+      console.log(
+        `[smoke] current New World single-item special: ${nwSingleDeal.name} (${money(
+          nwSingleDeal.price
+        )}, limit ${nwSingleDeal.limit}, shelf ${money(nwSingleDeal.shelf)})`
+      );
+    }
 
-    step("checking that an assorted promotion has one shared limit");
-    await page.locator("label.club-toggle").click();
-    await page.waitForFunction(() => document.querySelector("#club-toggle")?.checked, null, {
-      timeout: 5000,
-    });
-    for (let index = 0; index < limitedGroup.products.length; index += 1) {
-      const product = limitedGroup.products[index];
-      await searchProduct(page, { name: product.name, sku: product.sku });
-      await addToList(page, product.sku, index + 1);
-      const row = page.locator(`#list-items [data-row="${product.sku}"]`);
-      await row.locator('[data-step="1"]').click();
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (multiDeal && clubDeal) {
+      step("checking multi-buy and club-card shelf tags");
+      const multiCard = await searchProduct(page, { name: multiDeal.name, sku: multiDeal.sku });
+      assert(
+        multiCard.includes("Multi-buy"),
+        `PAK'nSAVE multi-buy badge missing: ${multiCard}`
+      );
+      const multiTerm = `Multi-buy ${multiDeal.qty} for ${money(multiDeal.price)}`;
+      await page.locator(`#product-grid [data-product="${multiDeal.sku}"]`).click();
+      await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
+      const multiDialog = normalize(await page.locator("#product-dialog").innerText());
+      assert(
+        multiDialog.includes(multiTerm) && multiDialog.includes("each"),
+        `multi-buy terms missing from the price dialog: ${multiDialog}`
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
+
+      await searchProduct(page, { name: clubDeal.name, sku: clubDeal.sku });
+      await page.locator(`#product-grid [data-product="${clubDeal.sku}"]`).click();
+      await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
+      const clubDialog = normalize(await page.locator("#product-dialog").innerText());
+      assert(
+        clubDialog.includes("Club member") && clubDialog.includes("with club card"),
+        `club-card price missing from the price dialog: ${clubDialog}`
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
+    } else {
+      skipCheck(
+        "multi-buy and club-card shelf tags",
+        "today's catalogue does not carry both a PAK'nSAVE multi-buy at Mt Albert and a New World club deal at Point Chevalier"
+      );
+    }
+
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (multiDeal) {
+      step("checking quantity-aware multi-buy basket totals");
+      await searchProduct(page, { name: multiDeal.name, sku: multiDeal.sku });
+      await addToList(page, multiDeal.sku, 1);
+      const multiRow = page.locator(`#list-items [data-row="${multiDeal.sku}"]`);
+      for (let units = 1; units < multiDeal.qty; units += 1) {
+        await multiRow.locator('[data-step="1"]').click();
+      }
       await page.waitForFunction(
-        (expectedSku) =>
-          document.querySelector(`#list-items [data-row="${expectedSku}"] output`)?.textContent ===
-          "2",
-        product.sku,
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: multiDeal.sku, qty: multiDeal.qty },
         { timeout: 5000 }
       );
+      const multiTotals = normalize(await page.locator("#totals").innerText());
+      const multiTotal = money(multiDeal.price);
+      const multiOther = money(multiDeal.nw * multiDeal.qty);
+      const multiSaving = money(multiDeal.pns * multiDeal.qty - multiDeal.price);
+      assert(multiTotals.includes(multiTotal), `multi-buy total for PAK'nSAVE missing: ${multiTotals}`);
+      assert(multiTotals.includes(multiOther), `multi-buy comparison total missing: ${multiTotals}`);
+      assert(
+        new RegExp(`saves ${escapeRegExp(multiSaving)}`, "i").test(multiTotals),
+        `multi-buy savings missing: ${multiTotals}`
+      );
+      const multiListText = normalize(await page.locator("#list-items").innerText());
+      assert(
+        multiListText.includes(`Multi-buy ${multiDeal.qty} for ${multiTotal} applied`),
+        `quantity-aware deal not shown in the list: ${multiListText}`
+      );
+
+      await page.click("#clear-list");
+      await page.waitForFunction(
+        () => document.querySelectorAll("#list-items .list-item").length === 0,
+        null,
+        { timeout: 5000 }
+      );
+    } else {
+      skipCheck(
+        "quantity-aware multi-buy basket totals",
+        "today's catalogue has no PAK'nSAVE multi-buy deal at Mt Albert"
+      );
     }
-    const limitedUnits = limitedGroup.products.length * 2;
-    const limitedExtra = limitedUnits - limitedGroup.limit;
-    const limitedTotal = money(
-      limitedGroup.limit * limitedGroup.price +
-        limitedExtra * limitedGroup.products[0].shelf
-    );
-    const limitedSaving = money(
-      limitedGroup.limit * (limitedGroup.products[0].shelf - limitedGroup.price)
-    );
-    const limitedTotals = normalize(await page.locator("#totals").innerText());
-    assert(
-      limitedTotals.includes(limitedTotal),
-      `assorted promotion did not enforce its shared limit: ${limitedTotals}`
-    );
-    assert(
-      new RegExp(`saves ${escapeRegExp(limitedSaving)}`, "i").test(limitedTotals),
-      `shared-limit savings missing: ${limitedTotals}`
-    );
-    assert(
-      new RegExp(escapeRegExp(limitedLabel), "i").test(limitedTotals),
-      `assorted group did not name the products that formed it: ${limitedTotals}`
-    );
-    assert(
-      new RegExp(`${limitedGroup.limit} of ${limitedGroup.limit} shared units used`, "i").test(
-        limitedTotals
-      ) &&
-        new RegExp(`${limitedExtra} units? at shelf price`, "i").test(limitedTotals),
-      `assorted group did not report its shared limit: ${limitedTotals}`
-    );
-    await page.click("#receipt-button");
-    await page.waitForFunction(() => document.querySelector("#receipt-dialog")?.open, null, {
-      timeout: 5000,
-    });
-    const limitedReceipt = normalize(await page.locator("#receipt-body").innerText());
-    assert(
-      new RegExp(`${limitedGroup.limit} of ${limitedGroup.limit} shared units used`, "i").test(
-        limitedReceipt
-      ) && new RegExp(escapeRegExp(limitedLabel), "i").test(limitedReceipt),
-      `receipt did not show the assorted group and its shared limit: ${limitedReceipt}`
-    );
-    await page.click("[data-close-receipt]");
-    await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
-    await page.click("#clear-list");
-    await page.waitForFunction(
-      () => document.querySelectorAll("#list-items .list-item").length === 0,
-      null,
-      { timeout: 5000 }
-    );
-    await page.locator("label.club-toggle").click();
-    await page.waitForFunction(() => !document.querySelector("#club-toggle")?.checked, null, {
-      timeout: 5000,
-    });
 
-    step(`checking a limited PAK'nSAVE mix & match single-item special: ${singleDeal.name}`);
-    const specialPrice = money(singleDeal.price);
-    const specialSaving = money(singleDeal.saving * singleDeal.limit);
-    const specialCard = await searchProduct(page, { name: singleDeal.name, sku: singleDeal.sku });
-    assert(
-      specialCard.includes(`Special ${specialPrice}`),
-      `single-item special price missing from the card: ${specialCard}`
-    );
-    assert(
-      specialCard.includes(`limit ${singleDeal.limit}`),
-      `single-item special limit missing from the card: ${specialCard}`
-    );
-    await page.locator(`#product-grid [data-product="${singleDeal.sku}"]`).click();
-    await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
-    const specialDialog = normalize(await page.locator("#product-dialog").innerText());
-    assert(
-      specialDialog.includes(`Special ${specialPrice}`) &&
-        new RegExp(`limit ${singleDeal.limit}\\b`, "i").test(specialDialog),
-      `single-item special terms missing from the price dialog: ${specialDialog}`
-    );
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (clubDeal) {
+      step("checking the club-card toggle and basket pricing");
+      await searchProduct(page, { name: clubDeal.name, sku: clubDeal.sku });
+      await addToList(page, clubDeal.sku, 1);
+      const clubPrice = money(clubDeal.price);
+      const clubSaving = money(clubDeal.nw - clubDeal.price);
+      const clubOffTotal = money(Math.min(clubDeal.pns, clubDeal.nw));
+      let clubTotals = normalize(await page.locator("#totals").innerText());
+      assert(
+        clubTotals.includes(clubOffTotal),
+        `club price applied while toggle was off: ${clubTotals}`
+      );
+      assert(
+        clubTotals.includes("Club card is off"),
+        `club-card-off note missing from totals: ${clubTotals}`
+      );
+      await page.locator("label.club-toggle").click();
+      await page.waitForFunction(() => document.querySelector("#club-toggle")?.checked, null, {
+        timeout: 5000,
+      });
+      await page.waitForFunction(
+        (expected) => document.querySelector("#totals")?.textContent.includes(expected),
+        clubPrice,
+        { timeout: 5000 }
+      );
+      clubTotals = normalize(await page.locator("#totals").innerText());
+      assert(clubTotals.includes(clubPrice), `club-card total not applied: ${clubTotals}`);
+      assert(
+        clubTotals.includes(money(clubDeal.pns)),
+        `shelf comparison missing: ${clubTotals}`
+      );
+      assert(clubTotals.includes("Club-card prices applied."), `club-card-on note missing: ${clubTotals}`);
+      assert(
+        new RegExp(`saves ${escapeRegExp(clubSaving)}`, "i").test(clubTotals),
+        `club-card savings missing: ${clubTotals}`
+      );
 
-    await addToList(page, singleDeal.sku, 1);
-    const specialRow = page.locator(`#list-items [data-row="${singleDeal.sku}"]`);
-    for (let units = 1; units < singleDeal.limit; units += 1) {
+      await page.click("#receipt-button");
+      await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
+      const dealReceipt = normalize(await page.locator("#receipt-body").innerText());
+      assert(
+        dealReceipt.includes(`Club member ${clubPrice}`),
+        `receipt is missing the club deal: ${dealReceipt}`
+      );
+      assert(dealReceipt.includes(clubPrice), `receipt total is not club-priced: ${dealReceipt}`);
+      assert(
+        dealReceipt.includes(`deals save ${clubSaving}`),
+        `receipt is missing deal savings: ${dealReceipt}`
+      );
+      const expectedReceiptDate = await page.evaluate(() =>
+        new Intl.DateTimeFormat("en-NZ", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "Pacific/Auckland",
+        }).format(new Date())
+      );
+      assert(
+        dealReceipt.includes(`${expectedReceiptDate} · Interactive demo`),
+        `receipt is not dated ${expectedReceiptDate} in Auckland: ${dealReceipt}`
+      );
+      assert(
+        dealReceipt.includes(`Imported shelf prices dated ${expectedImportDates.long}`),
+        `receipt import date is not ${expectedImportDates.long} in Auckland: ${dealReceipt}`
+      );
+      await page.click("[data-close-receipt]");
+      await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
+
+      await page.locator("label.club-toggle").click();
+      await page.waitForFunction(() => !document.querySelector("#club-toggle")?.checked, null, {
+        timeout: 5000,
+      });
+      await page.click("#clear-list");
+      await page.waitForFunction(
+        () => document.querySelectorAll("#list-items .list-item").length === 0,
+        null,
+        { timeout: 5000 }
+      );
+    } else {
+      skipCheck(
+        "club-card toggle and basket pricing",
+        "today's catalogue has no New World club deal at Point Chevalier"
+      );
+    }
+
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (poolGroup) {
+      step("checking an assorted multi-buy shared across different products");
+      const [poolA, poolB] = poolGroup.products;
+      await searchProduct(page, { name: poolA.name, sku: poolA.sku });
+      await addToList(page, poolA.sku, 1);
+      await searchProduct(page, { name: poolB.name, sku: poolB.sku });
+      await addToList(page, poolB.sku, 2);
+      const poolBRow = page.locator(`#list-items [data-row="${poolB.sku}"]`);
+      for (let units = 1; units < poolGroup.qty - 1; units += 1) {
+        await poolBRow.locator('[data-step="1"]').click();
+      }
+      await page.waitForFunction(
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: poolB.sku, qty: poolGroup.qty - 1 },
+        { timeout: 5000 }
+      );
+      const pooledTotals = normalize(await page.locator("#totals").innerText());
+      const poolTerm = `Multi-buy ${poolGroup.qty} for ${money(poolGroup.price)}`;
+      const poolSaving = money(poolGroup.products[0].shelf * poolGroup.qty - poolGroup.price);
+      assert(
+        pooledTotals.includes(money(poolGroup.price)),
+        `assorted multi-buy did not pool across products: ${pooledTotals}`
+      );
+      assert(
+        new RegExp(`saves ${escapeRegExp(poolSaving)}`, "i").test(pooledTotals),
+        `assorted multi-buy savings missing: ${pooledTotals}`
+      );
+      assert(
+        /assorted multi-buy at/i.test(pooledTotals) &&
+          new RegExp(escapeRegExp(poolA.name), "i").test(pooledTotals) &&
+          new RegExp(escapeRegExp(poolB.name), "i").test(pooledTotals),
+        `assorted group did not name the products that formed it: ${pooledTotals}`
+      );
+      assert(
+        /no shared limit/i.test(pooledTotals),
+        `assorted group did not report its shared limit: ${pooledTotals}`
+      );
+      const pooledList = normalize(await page.locator("#list-items").innerText());
+      assert(
+        (pooledList.match(new RegExp(`${escapeRegExp(poolTerm)} applied`, "g")) || []).length === 2,
+        `assorted multi-buy was not applied to both products: ${pooledList}`
+      );
+      await page.click("#clear-list");
+      await page.waitForFunction(
+        () => document.querySelectorAll("#list-items .list-item").length === 0,
+        null,
+        { timeout: 5000 }
+      );
+    } else {
+      skipCheck(
+        "an assorted multi-buy shared across different products",
+        "today's catalogue has no assorted PAK'nSAVE multi-buy group at Mt Albert"
+      );
+    }
+
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (limitedGroup) {
+      step("checking that an assorted promotion has one shared limit");
+      await page.locator("label.club-toggle").click();
+      await page.waitForFunction(() => document.querySelector("#club-toggle")?.checked, null, {
+        timeout: 5000,
+      });
+      for (let index = 0; index < limitedGroup.products.length; index += 1) {
+        const product = limitedGroup.products[index];
+        await searchProduct(page, { name: product.name, sku: product.sku });
+        await addToList(page, product.sku, index + 1);
+        const row = page.locator(`#list-items [data-row="${product.sku}"]`);
+        await row.locator('[data-step="1"]').click();
+        await page.waitForFunction(
+          (expectedSku) =>
+            document.querySelector(`#list-items [data-row="${expectedSku}"] output`)?.textContent ===
+            "2",
+          product.sku,
+          { timeout: 5000 }
+        );
+      }
+      const limitedUnits = limitedGroup.products.length * 2;
+      const limitedExtra = limitedUnits - limitedGroup.limit;
+      const limitedTotal = money(
+        limitedGroup.limit * limitedGroup.price +
+          limitedExtra * limitedGroup.products[0].shelf
+      );
+      const limitedSaving = money(
+        limitedGroup.limit * (limitedGroup.products[0].shelf - limitedGroup.price)
+      );
+      const limitedTotals = normalize(await page.locator("#totals").innerText());
+      assert(
+        limitedTotals.includes(limitedTotal),
+        `assorted promotion did not enforce its shared limit: ${limitedTotals}`
+      );
+      assert(
+        new RegExp(`saves ${escapeRegExp(limitedSaving)}`, "i").test(limitedTotals),
+        `shared-limit savings missing: ${limitedTotals}`
+      );
+      assert(
+        new RegExp(escapeRegExp(brandOrName(limitedGroup)), "i").test(limitedTotals),
+        `assorted group did not name the products that formed it: ${limitedTotals}`
+      );
+      assert(
+        new RegExp(`${limitedGroup.limit} of ${limitedGroup.limit} shared units used`, "i").test(
+          limitedTotals
+        ) &&
+          new RegExp(`${limitedExtra} units? at shelf price`, "i").test(limitedTotals),
+        `assorted group did not report its shared limit: ${limitedTotals}`
+      );
+      await page.click("#receipt-button");
+      await page.waitForFunction(() => document.querySelector("#receipt-dialog")?.open, null, {
+        timeout: 5000,
+      });
+      const limitedReceipt = normalize(await page.locator("#receipt-body").innerText());
+      assert(
+        new RegExp(`${limitedGroup.limit} of ${limitedGroup.limit} shared units used`, "i").test(
+          limitedReceipt
+        ) && new RegExp(escapeRegExp(brandOrName(limitedGroup)), "i").test(limitedReceipt),
+        `receipt did not show the assorted group and its shared limit: ${limitedReceipt}`
+      );
+      await page.click("[data-close-receipt]");
+      await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
+      await page.click("#clear-list");
+      await page.waitForFunction(
+        () => document.querySelectorAll("#list-items .list-item").length === 0,
+        null,
+        { timeout: 5000 }
+      );
+      await page.locator("label.club-toggle").click();
+      await page.waitForFunction(() => !document.querySelector("#club-toggle")?.checked, null, {
+        timeout: 5000,
+      });
+    } else {
+      skipCheck(
+        "an assorted promotion with one shared limit",
+        "today's catalogue has no New World club group of three or more products at Point Chevalier carrying one limit"
+      );
+    }
+
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (singleDeal) {
+      step(`checking a limited PAK'nSAVE mix & match single-item special: ${singleDeal.name}`);
+      const specialPrice = money(singleDeal.price);
+      const specialSaving = money(singleDeal.saving * singleDeal.limit);
+      const specialCard = await searchProduct(page, { name: singleDeal.name, sku: singleDeal.sku });
+      assert(
+        specialCard.includes(`Special ${specialPrice}`),
+        `single-item special price missing from the card: ${specialCard}`
+      );
+      assert(
+        specialCard.includes(`limit ${singleDeal.limit}`),
+        `single-item special limit missing from the card: ${specialCard}`
+      );
+      await page.locator(`#product-grid [data-product="${singleDeal.sku}"]`).click();
+      await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
+      const specialDialog = normalize(await page.locator("#product-dialog").innerText());
+      assert(
+        specialDialog.includes(`Special ${specialPrice}`) &&
+          new RegExp(`limit ${singleDeal.limit}\\b`, "i").test(specialDialog),
+        `single-item special terms missing from the price dialog: ${specialDialog}`
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
+
+      await addToList(page, singleDeal.sku, 1);
+      const specialRow = page.locator(`#list-items [data-row="${singleDeal.sku}"]`);
+      for (let units = 1; units < singleDeal.limit; units += 1) {
+        await specialRow.locator('[data-step="1"]').click();
+      }
+      await page.waitForFunction(
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: singleDeal.sku, qty: singleDeal.limit },
+        { timeout: 5000 }
+      );
+      const atLimitTotal = money(singleDeal.price * singleDeal.limit);
+      const mtAlbertRow = page.locator("#totals .total-row").filter({ hasText: "Mt Albert" }).first();
+      let mtAlbertText = normalize(await mtAlbertRow.innerText());
+      assert(
+        mtAlbertText.includes(atLimitTotal),
+        `single-item special was not applied to all ${singleDeal.limit} units: ${mtAlbertText}`
+      );
+      const specialTotals = normalize(await page.locator("#totals").innerText());
+      assert(
+        /mix & match special at/i.test(specialTotals) &&
+          new RegExp(escapeRegExp(singleDeal.name), "i").test(specialTotals),
+        `PAK'nSAVE single-item special was not grouped as a mix & match special: ${specialTotals}`
+      );
+      assert(
+        !/assorted multi-buy/i.test(specialTotals),
+        `PAK'nSAVE single-item special was presented as an assorted multi-buy: ${specialTotals}`
+      );
+      assert(
+        new RegExp(
+          `${singleDeal.limit} of ${singleDeal.limit} shared units used`,
+          "i"
+        ).test(specialTotals),
+        `PAK'nSAVE mix & match special did not report its shared limit: ${specialTotals}`
+      );
+      const specialList = normalize(
+        await page.locator(`#list-items [data-row="${singleDeal.sku}"]`).innerText()
+      );
+      assert(
+        specialList.includes(`Special ${specialPrice} applied`) &&
+          specialList.includes(`limit ${singleDeal.limit}`) &&
+          new RegExp(`save ${escapeRegExp(specialSaving)}`, "i").test(specialList),
+        `single-item special note missing from the list: ${specialList}`
+      );
+
       await specialRow.locator('[data-step="1"]').click();
+      await page.waitForFunction(
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: singleDeal.sku, qty: singleDeal.limit + 1 },
+        { timeout: 5000 }
+      );
+      const overLimitTotal = money(
+        singleDeal.price * singleDeal.limit + singleDeal.shelf
+      );
+      mtAlbertText = normalize(await mtAlbertRow.innerText());
+      assert(
+        mtAlbertText.includes(overLimitTotal),
+        `the unit beyond the limit was not charged at shelf price: ${mtAlbertText}`
+      );
+
+      await page.click("#receipt-button");
+      await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
+      const specialReceipt = normalize(
+        await page
+          .locator("#receipt-body .receipt-store")
+          .filter({ hasText: "Mt Albert" })
+          .first()
+          .innerText()
+      );
+      assert(
+        specialReceipt.includes(overLimitTotal) &&
+          new RegExp(`Special ${escapeRegExp(specialPrice)}`, "i").test(specialReceipt) &&
+          new RegExp(`deals save ${escapeRegExp(specialSaving)}`, "i").test(specialReceipt),
+        `receipt did not carry the single-item special and its limit: ${specialReceipt}`
+      );
+      assert(
+        /mix & match special/i.test(specialReceipt) &&
+          !/assorted multi-buy/i.test(specialReceipt),
+        `PAK'nSAVE receipt labelled the single-item special as an assorted multi-buy: ${specialReceipt}`
+      );
+      assert(
+        new RegExp(
+          `${singleDeal.limit} of ${singleDeal.limit} shared units used`,
+          "i"
+        ).test(specialReceipt) && /1 unit at shelf price/i.test(specialReceipt),
+        `PAK'nSAVE receipt did not report the shared limit and the over-limit unit: ${specialReceipt}`
+      );
+      await page.click("[data-close-receipt]");
+      await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
+
+      await page.click("#clear-list");
+      await page.waitForFunction(
+        () => document.querySelectorAll("#list-items .list-item").length === 0,
+        null,
+        { timeout: 5000 }
+      );
+    } else {
+      skipCheck(
+        "a limited PAK'nSAVE mix & match single-item special",
+        "today's catalogue has no limited PAK'nSAVE mix & match single-item special at Mt Albert"
+      );
     }
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: singleDeal.sku, qty: singleDeal.limit },
-      { timeout: 5000 }
-    );
-    const atLimitTotal = money(singleDeal.price * singleDeal.limit);
-    const mtAlbertRow = page.locator("#totals .total-row").filter({ hasText: "Mt Albert" }).first();
-    let mtAlbertText = normalize(await mtAlbertRow.innerText());
-    assert(
-      mtAlbertText.includes(atLimitTotal),
-      `single-item special was not applied to all ${singleDeal.limit} units: ${mtAlbertText}`
-    );
-    const specialTotals = normalize(await page.locator("#totals").innerText());
-    assert(
-      /mix & match special at/i.test(specialTotals) &&
-        new RegExp(escapeRegExp(singleDeal.name), "i").test(specialTotals),
-      `PAK'nSAVE single-item special was not grouped as a mix & match special: ${specialTotals}`
-    );
-    assert(
-      !/assorted multi-buy/i.test(specialTotals),
-      `PAK'nSAVE single-item special was presented as an assorted multi-buy: ${specialTotals}`
-    );
-    assert(
-      new RegExp(
-        `${singleDeal.limit} of ${singleDeal.limit} shared units used`,
-        "i"
-      ).test(specialTotals),
-      `PAK'nSAVE mix & match special did not report its shared limit: ${specialTotals}`
-    );
-    const specialList = normalize(
-      await page.locator(`#list-items [data-row="${singleDeal.sku}"]`).innerText()
-    );
-    assert(
-      specialList.includes(`Special ${specialPrice} applied`) &&
-        specialList.includes(`limit ${singleDeal.limit}`) &&
-        new RegExp(`save ${escapeRegExp(specialSaving)}`, "i").test(specialList),
-      `single-item special note missing from the list: ${specialList}`
-    );
 
-    await specialRow.locator('[data-step="1"]').click();
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: singleDeal.sku, qty: singleDeal.limit + 1 },
-      { timeout: 5000 }
-    );
-    const overLimitTotal = money(
-      singleDeal.price * singleDeal.limit + singleDeal.shelf
-    );
-    mtAlbertText = normalize(await mtAlbertRow.innerText());
-    assert(
-      mtAlbertText.includes(overLimitTotal),
-      `the unit beyond the limit was not charged at shelf price: ${mtAlbertText}`
-    );
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (pairDeal) {
+      step("checking a mix & match limit shared across two PAK'nSAVE products");
+      const [pairA, pairB] = pairDeal.products;
+      const pairPrice = money(pairDeal.price);
+      const pairSaving = money(pairDeal.savings);
+      await searchProduct(page, { name: pairA.name, sku: pairA.sku });
+      await addToList(page, pairA.sku, 1);
+      const pairARow = page.locator(`#list-items [data-row="${pairA.sku}"]`);
+      for (let units = 1; units < pairDeal.qtyEach; units += 1) {
+        await pairARow.locator('[data-step="1"]').click();
+      }
+      await page.waitForFunction(
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: pairA.sku, qty: pairDeal.qtyEach },
+        { timeout: 5000 }
+      );
+      await searchProduct(page, { name: pairB.name, sku: pairB.sku });
+      await addToList(page, pairB.sku, 2);
+      const pairBRow = page.locator(`#list-items [data-row="${pairB.sku}"]`);
+      for (let units = 1; units < pairDeal.qtyEach; units += 1) {
+        await pairBRow.locator('[data-step="1"]').click();
+      }
+      await page.waitForFunction(
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: pairB.sku, qty: pairDeal.qtyEach },
+        { timeout: 5000 }
+      );
 
-    await page.click("#receipt-button");
-    await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
-    const specialReceipt = normalize(
-      await page
-        .locator("#receipt-body .receipt-store")
+      const pairTotal = money(pairDeal.pooled);
+      const pairOther = money(pairDeal.nwTotal);
+      const pairTotals = normalize(await page.locator("#totals").innerText());
+      const pairMtAlbert = page
+        .locator("#totals .total-row")
         .filter({ hasText: "Mt Albert" })
-        .first()
-        .innerText()
-    );
-    assert(
-      specialReceipt.includes(overLimitTotal) &&
-        new RegExp(`Special ${escapeRegExp(specialPrice)}`, "i").test(specialReceipt) &&
-        new RegExp(`deals save ${escapeRegExp(specialSaving)}`, "i").test(specialReceipt),
-      `receipt did not carry the single-item special and its limit: ${specialReceipt}`
-    );
-    assert(
-      /mix & match special/i.test(specialReceipt) &&
-        !/assorted multi-buy/i.test(specialReceipt),
-      `PAK'nSAVE receipt labelled the single-item special as an assorted multi-buy: ${specialReceipt}`
-    );
-    assert(
-      new RegExp(
-        `${singleDeal.limit} of ${singleDeal.limit} shared units used`,
-        "i"
-      ).test(specialReceipt) && /1 unit at shelf price/i.test(specialReceipt),
-      `PAK'nSAVE receipt did not report the shared limit and the over-limit unit: ${specialReceipt}`
-    );
-    await page.click("[data-close-receipt]");
-    await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
-
-    await page.click("#clear-list");
-    await page.waitForFunction(
-      () => document.querySelectorAll("#list-items .list-item").length === 0,
-      null,
-      { timeout: 5000 }
-    );
-
-    step("checking a mix & match limit shared across two PAK'nSAVE products");
-    const [pairA, pairB] = pairDeal.products;
-    const pairPrice = money(pairDeal.price);
-    const pairSaving = money(pairDeal.savings);
-    await searchProduct(page, { name: pairA.name, sku: pairA.sku });
-    await addToList(page, pairA.sku, 1);
-    const pairARow = page.locator(`#list-items [data-row="${pairA.sku}"]`);
-    for (let units = 1; units < pairDeal.qtyEach; units += 1) {
-      await pairARow.locator('[data-step="1"]').click();
-    }
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: pairA.sku, qty: pairDeal.qtyEach },
-      { timeout: 5000 }
-    );
-    await searchProduct(page, { name: pairB.name, sku: pairB.sku });
-    await addToList(page, pairB.sku, 2);
-    const pairBRow = page.locator(`#list-items [data-row="${pairB.sku}"]`);
-    for (let units = 1; units < pairDeal.qtyEach; units += 1) {
-      await pairBRow.locator('[data-step="1"]').click();
-    }
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: pairB.sku, qty: pairDeal.qtyEach },
-      { timeout: 5000 }
-    );
-
-    const pairTotal = money(pairDeal.pooled);
-    const pairOther = money(pairDeal.nwTotal);
-    const pairTotals = normalize(await page.locator("#totals").innerText());
-    const pairMtAlbert = page
-      .locator("#totals .total-row")
-      .filter({ hasText: "Mt Albert" })
-      .first();
-    assert(
-      (await pairMtAlbert.innerText()).includes(pairTotal),
-      `shared mix & match special was not pooled at the limit: ${pairTotals}`
-    );
-    const pairNewWorld = page
-      .locator("#totals .total-row")
-      .filter({ hasText: "Point Chevalier" })
-      .first();
-    assert(
-      (await pairNewWorld.innerText()).includes(pairOther),
-      `shared mix & match comparison total is wrong: ${pairTotals}`
-    );
-    assert(
-      /mix & match special at/i.test(pairTotals) &&
-        new RegExp(escapeRegExp(pairA.name), "i").test(pairTotals) &&
-        new RegExp(escapeRegExp(pairB.name), "i").test(pairTotals),
-      `shared group did not name both products: ${pairTotals}`
-    );
-    assert(
-      new RegExp(`${pairDeal.limit} of ${pairDeal.limit} shared units used`, "i").test(
-        pairTotals
-      ) &&
-        new RegExp(`${pairDeal.extraUnits} units? at shelf price`, "i").test(pairTotals),
-      `shared group did not report its pooled limit: ${pairTotals}`
-    );
-    assert(
-      new RegExp(`saves ${escapeRegExp(pairSaving)}`, "i").test(pairTotals),
-      `shared group savings missing: ${pairTotals}`
-    );
-    assert(
-      !/assorted multi-buy/i.test(pairTotals),
-      `shared special was presented as an assorted multi-buy: ${pairTotals}`
-    );
-    const pairList = normalize(await page.locator("#list-items").innerText());
-    assert(
-      (pairList.match(new RegExp(`Special ${escapeRegExp(pairPrice)} applied`, "g")) || [])
-        .length === 2 && new RegExp(`limit ${pairDeal.limit}\\b`, "i").test(pairList),
-      `both pooled products should show the special and its limit: ${pairList}`
-    );
-    for (const product of pairDeal.products) {
-      const rowText = normalize(
-        await page.locator(`#list-items [data-row="${product.sku}"]`).innerText()
+        .first();
+      assert(
+        (await pairMtAlbert.innerText()).includes(pairTotal),
+        `shared mix & match special was not pooled at the limit: ${pairTotals}`
+      );
+      const pairNewWorld = page
+        .locator("#totals .total-row")
+        .filter({ hasText: "Point Chevalier" })
+        .first();
+      assert(
+        (await pairNewWorld.innerText()).includes(pairOther),
+        `shared mix & match comparison total is wrong: ${pairTotals}`
       );
       assert(
-        new RegExp(`save ${escapeRegExp(money(product.savings))}`, "i").test(rowText),
-        `shared-limit savings split is wrong for ${product.name}: ${rowText}`
+        /mix & match special at/i.test(pairTotals) &&
+          new RegExp(escapeRegExp(pairA.name), "i").test(pairTotals) &&
+          new RegExp(escapeRegExp(pairB.name), "i").test(pairTotals),
+        `shared group did not name both products: ${pairTotals}`
       );
       assert(
-        rowText.includes(
-          `${product.promoUnits} at special price · ${product.shelfUnits} at shelf price`
-        ),
-        `shared-limit unit split is wrong for ${product.name}: ${rowText}`
+        new RegExp(`${pairDeal.limit} of ${pairDeal.limit} shared units used`, "i").test(
+          pairTotals
+        ) &&
+          new RegExp(`${pairDeal.extraUnits} units? at shelf price`, "i").test(pairTotals),
+        `shared group did not report its pooled limit: ${pairTotals}`
+      );
+      assert(
+        new RegExp(`saves ${escapeRegExp(pairSaving)}`, "i").test(pairTotals),
+        `shared group savings missing: ${pairTotals}`
+      );
+      assert(
+        !/assorted multi-buy/i.test(pairTotals),
+        `shared special was presented as an assorted multi-buy: ${pairTotals}`
+      );
+      const pairList = normalize(await page.locator("#list-items").innerText());
+      assert(
+        (pairList.match(new RegExp(`Special ${escapeRegExp(pairPrice)} applied`, "g")) || [])
+          .length === 2 && new RegExp(`limit ${pairDeal.limit}\\b`, "i").test(pairList),
+        `both pooled products should show the special and its limit: ${pairList}`
+      );
+      for (const product of pairDeal.products) {
+        const rowText = normalize(
+          await page.locator(`#list-items [data-row="${product.sku}"]`).innerText()
+        );
+        assert(
+          new RegExp(`save ${escapeRegExp(money(product.savings))}`, "i").test(rowText),
+          `shared-limit savings split is wrong for ${product.name}: ${rowText}`
+        );
+        assert(
+          rowText.includes(
+            `${product.promoUnits} at special price · ${product.shelfUnits} at shelf price`
+          ),
+          `shared-limit unit split is wrong for ${product.name}: ${rowText}`
+        );
+      }
+
+      await page.click("#receipt-button");
+      await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
+      const pairReceipt = normalize(await page.locator("#receipt-body").innerText());
+      assert(
+        pairReceipt.includes(pairTotal) &&
+          new RegExp(`deals save ${escapeRegExp(pairSaving)}`, "i").test(pairReceipt),
+        `shared mix & match receipt total or savings missing: ${pairReceipt}`
+      );
+      assert(
+        /mix & match special/i.test(pairReceipt) &&
+          !/assorted multi-buy/i.test(pairReceipt) &&
+          new RegExp(escapeRegExp(pairA.name), "i").test(pairReceipt) &&
+          new RegExp(escapeRegExp(pairB.name), "i").test(pairReceipt),
+        `shared group was mislabelled in the receipt: ${pairReceipt}`
+      );
+      assert(
+        new RegExp(`${pairDeal.limit} of ${pairDeal.limit} shared units used`, "i").test(
+          pairReceipt
+        ) &&
+          new RegExp(`${pairDeal.extraUnits} units? at shelf price`, "i").test(pairReceipt),
+        `receipt did not report the shared limit and shelf-priced units: ${pairReceipt}`
+      );
+      for (const product of pairDeal.products) {
+        assert(
+          pairReceipt.includes(money(product.lineTotal)),
+          `receipt line total is wrong for ${product.name}: ${pairReceipt}`
+        );
+      }
+      await page.click("[data-close-receipt]");
+      await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
+      await page.click("#clear-list");
+      await page.waitForFunction(
+        () => document.querySelectorAll("#list-items .list-item").length === 0,
+        null,
+        { timeout: 5000 }
+      );
+    } else {
+      skipCheck(
+        "a mix & match limit shared across two PAK'nSAVE products",
+        "today's catalogue has no PAK'nSAVE mix & match promotion shared by two products at Mt Albert"
       );
     }
 
-    await page.click("#receipt-button");
-    await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
-    const pairReceipt = normalize(await page.locator("#receipt-body").innerText());
-    assert(
-      pairReceipt.includes(pairTotal) &&
-        new RegExp(`deals save ${escapeRegExp(pairSaving)}`, "i").test(pairReceipt),
-      `shared mix & match receipt total or savings missing: ${pairReceipt}`
-    );
-    assert(
-      /mix & match special/i.test(pairReceipt) &&
-        !/assorted multi-buy/i.test(pairReceipt) &&
-        new RegExp(escapeRegExp(pairA.name), "i").test(pairReceipt) &&
-        new RegExp(escapeRegExp(pairB.name), "i").test(pairReceipt),
-      `shared group was mislabelled in the receipt: ${pairReceipt}`
-    );
-    assert(
-      new RegExp(`${pairDeal.limit} of ${pairDeal.limit} shared units used`, "i").test(
-        pairReceipt
-      ) &&
-        new RegExp(`${pairDeal.extraUnits} units? at shelf price`, "i").test(pairReceipt),
-      `receipt did not report the shared limit and shelf-priced units: ${pairReceipt}`
-    );
-    for (const product of pairDeal.products) {
+    // Skip rather than fail when today's catalogue carries no such deal.
+    if (nwSingleDeal) {
+      step("adding a New World branch for its single-item special");
+      await addStore(page, { query: "Ilam", brand: "New World", branch: "Ilam" }, 3);
       assert(
-        pairReceipt.includes(money(product.lineTotal)),
-        `receipt line total is wrong for ${product.name}: ${pairReceipt}`
+        normalize(await page.locator("#store-counter").innerText()) === "3 / 6",
+        "store counter should show 3 / 6 with New World Ilam selected"
       );
-    }
-    await page.click("[data-close-receipt]");
-    await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
-    await page.click("#clear-list");
-    await page.waitForFunction(
-      () => document.querySelectorAll("#list-items .list-item").length === 0,
-      null,
-      { timeout: 5000 }
-    );
 
-    step("adding a New World branch for its single-item special");
-    await addStore(page, { query: "Ilam", brand: "New World", branch: "Ilam" }, 3);
-    assert(
-      normalize(await page.locator("#store-counter").innerText()) === "3 / 6",
-      "store counter should show 3 / 6 with New World Ilam selected"
-    );
+      step(`checking a limited New World single-item special: ${nwSingleDeal.name}`);
+      const nwSpecialPrice = money(nwSingleDeal.price);
+      const nwSpecialSaving = money(nwSingleDeal.saving * nwSingleDeal.limit);
+      const nwSpecialCard = await searchProduct(page, {
+        name: nwSingleDeal.name,
+        sku: nwSingleDeal.sku,
+      });
+      assert(
+        nwSpecialCard.includes(`Special ${nwSpecialPrice}`),
+        `New World single-item special price missing from the card: ${nwSpecialCard}`
+      );
+      assert(
+        nwSpecialCard.includes(`limit ${nwSingleDeal.limit}`),
+        `New World single-item special limit missing from the card: ${nwSpecialCard}`
+      );
+      await page.locator(`#product-grid [data-product="${nwSingleDeal.sku}"]`).click();
+      await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
+      const nwSpecialDialog = normalize(await page.locator("#product-dialog").innerText());
+      assert(
+        nwSpecialDialog.includes(`Special ${nwSpecialPrice}`) &&
+          new RegExp(`limit ${nwSingleDeal.limit}\\b`, "i").test(nwSpecialDialog),
+        `New World single-item special terms missing from the price dialog: ${nwSpecialDialog}`
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
 
-    step(`checking a limited New World single-item special: ${nwSingleDeal.name}`);
-    const nwSpecialPrice = money(nwSingleDeal.price);
-    const nwSpecialSaving = money(nwSingleDeal.saving * nwSingleDeal.limit);
-    const nwSpecialCard = await searchProduct(page, {
-      name: nwSingleDeal.name,
-      sku: nwSingleDeal.sku,
-    });
-    assert(
-      nwSpecialCard.includes(`Special ${nwSpecialPrice}`),
-      `New World single-item special price missing from the card: ${nwSpecialCard}`
-    );
-    assert(
-      nwSpecialCard.includes(`limit ${nwSingleDeal.limit}`),
-      `New World single-item special limit missing from the card: ${nwSpecialCard}`
-    );
-    await page.locator(`#product-grid [data-product="${nwSingleDeal.sku}"]`).click();
-    await page.waitForSelector("#product-dialog[open]", { timeout: 5000 });
-    const nwSpecialDialog = normalize(await page.locator("#product-dialog").innerText());
-    assert(
-      nwSpecialDialog.includes(`Special ${nwSpecialPrice}`) &&
-        new RegExp(`limit ${nwSingleDeal.limit}\\b`, "i").test(nwSpecialDialog),
-      `New World single-item special terms missing from the price dialog: ${nwSpecialDialog}`
-    );
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("#product-dialog")?.open);
+      await addToList(page, nwSingleDeal.sku, 1);
+      const nwSpecialRow = page.locator(`#list-items [data-row="${nwSingleDeal.sku}"]`);
+      for (let units = 1; units < nwSingleDeal.limit; units += 1) {
+        await nwSpecialRow.locator('[data-step="1"]').click();
+      }
+      await page.waitForFunction(
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: nwSingleDeal.sku, qty: nwSingleDeal.limit },
+        { timeout: 5000 }
+      );
+      const nwAtLimitTotal = money(nwSingleDeal.price * nwSingleDeal.limit);
+      const ilamRow = page.locator("#totals .total-row").filter({ hasText: "Ilam" }).first();
+      let ilamText = normalize(await ilamRow.innerText());
+      assert(
+        ilamText.includes(nwAtLimitTotal),
+        `New World single-item special was not applied to all ${nwSingleDeal.limit} units: ${ilamText}`
+      );
+      const nwSpecialTotals = normalize(await page.locator("#totals").innerText());
+      assert(
+        /mix & match special at/i.test(nwSpecialTotals) &&
+          new RegExp(escapeRegExp(nwSingleDeal.name), "i").test(nwSpecialTotals),
+        `New World single-item special was not grouped as a mix & match special: ${nwSpecialTotals}`
+      );
+      assert(
+        !/assorted multi-buy/i.test(nwSpecialTotals),
+        `New World single-item special was presented as an assorted multi-buy: ${nwSpecialTotals}`
+      );
+      const nwSpecialList = normalize(
+        await page.locator(`#list-items [data-row="${nwSingleDeal.sku}"]`).innerText()
+      );
+      assert(
+        nwSpecialList.includes(`Special ${nwSpecialPrice} applied`) &&
+          nwSpecialList.includes(`limit ${nwSingleDeal.limit}`) &&
+          new RegExp(`save ${escapeRegExp(nwSpecialSaving)}`, "i").test(nwSpecialList),
+        `New World single-item special note missing from the list: ${nwSpecialList}`
+      );
 
-    await addToList(page, nwSingleDeal.sku, 1);
-    const nwSpecialRow = page.locator(`#list-items [data-row="${nwSingleDeal.sku}"]`);
-    for (let units = 1; units < nwSingleDeal.limit; units += 1) {
       await nwSpecialRow.locator('[data-step="1"]').click();
-    }
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: nwSingleDeal.sku, qty: nwSingleDeal.limit },
-      { timeout: 5000 }
-    );
-    const nwAtLimitTotal = money(nwSingleDeal.price * nwSingleDeal.limit);
-    const ilamRow = page.locator("#totals .total-row").filter({ hasText: "Ilam" }).first();
-    let ilamText = normalize(await ilamRow.innerText());
-    assert(
-      ilamText.includes(nwAtLimitTotal),
-      `New World single-item special was not applied to all ${nwSingleDeal.limit} units: ${ilamText}`
-    );
-    const nwSpecialTotals = normalize(await page.locator("#totals").innerText());
-    assert(
-      /mix & match special at/i.test(nwSpecialTotals) &&
-        new RegExp(escapeRegExp(nwSingleDeal.name), "i").test(nwSpecialTotals),
-      `New World single-item special was not grouped as a mix & match special: ${nwSpecialTotals}`
-    );
-    assert(
-      !/assorted multi-buy/i.test(nwSpecialTotals),
-      `New World single-item special was presented as an assorted multi-buy: ${nwSpecialTotals}`
-    );
-    const nwSpecialList = normalize(
-      await page.locator(`#list-items [data-row="${nwSingleDeal.sku}"]`).innerText()
-    );
-    assert(
-      nwSpecialList.includes(`Special ${nwSpecialPrice} applied`) &&
-        nwSpecialList.includes(`limit ${nwSingleDeal.limit}`) &&
-        new RegExp(`save ${escapeRegExp(nwSpecialSaving)}`, "i").test(nwSpecialList),
-      `New World single-item special note missing from the list: ${nwSpecialList}`
-    );
+      await page.waitForFunction(
+        ({ sku, qty }) =>
+          document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
+          String(qty),
+        { sku: nwSingleDeal.sku, qty: nwSingleDeal.limit + 1 },
+        { timeout: 5000 }
+      );
+      const nwOverLimitTotal = money(
+        nwSingleDeal.price * nwSingleDeal.limit + nwSingleDeal.shelf
+      );
+      ilamText = normalize(await ilamRow.innerText());
+      assert(
+        ilamText.includes(nwOverLimitTotal),
+        `the New World unit beyond the limit was not charged at shelf price: ${ilamText}`
+      );
 
-    await nwSpecialRow.locator('[data-step="1"]').click();
-    await page.waitForFunction(
-      ({ sku, qty }) =>
-        document.querySelector(`#list-items [data-row="${sku}"] output`)?.textContent ===
-        String(qty),
-      { sku: nwSingleDeal.sku, qty: nwSingleDeal.limit + 1 },
-      { timeout: 5000 }
-    );
-    const nwOverLimitTotal = money(
-      nwSingleDeal.price * nwSingleDeal.limit + nwSingleDeal.shelf
-    );
-    ilamText = normalize(await ilamRow.innerText());
-    assert(
-      ilamText.includes(nwOverLimitTotal),
-      `the New World unit beyond the limit was not charged at shelf price: ${ilamText}`
-    );
-
-    await page.click("#receipt-button");
-    await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
-    const nwSpecialReceipt = normalize(
-      await page
-        .locator("#receipt-body .receipt-store")
+      await page.click("#receipt-button");
+      await page.waitForSelector("#receipt-dialog[open]", { timeout: 5000 });
+      const nwSpecialReceipt = normalize(
+        await page
+          .locator("#receipt-body .receipt-store")
+          .filter({ hasText: "Ilam" })
+          .first()
+          .innerText()
+      );
+      assert(
+        nwSpecialReceipt.includes(nwOverLimitTotal) &&
+          new RegExp(`Special ${escapeRegExp(nwSpecialPrice)}`, "i").test(nwSpecialReceipt) &&
+          new RegExp(`deals save ${escapeRegExp(nwSpecialSaving)}`, "i").test(nwSpecialReceipt),
+        `New World receipt did not carry the single-item special and its limit: ${nwSpecialReceipt}`
+      );
+      assert(
+        /mix & match special/i.test(nwSpecialReceipt) &&
+          !/assorted multi-buy/i.test(nwSpecialReceipt),
+        `New World receipt labelled the single-item special as an assorted multi-buy: ${nwSpecialReceipt}`
+      );
+      await page.click("[data-close-receipt]");
+      await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
+      await page.click("#clear-list");
+      await page.waitForFunction(
+        () => document.querySelectorAll("#list-items .list-item").length === 0,
+        null,
+        { timeout: 5000 }
+      );
+      const ilamStore = page
+        .locator("#store-list .store-selected")
         .filter({ hasText: "Ilam" })
-        .first()
-        .innerText()
-    );
-    assert(
-      nwSpecialReceipt.includes(nwOverLimitTotal) &&
-        new RegExp(`Special ${escapeRegExp(nwSpecialPrice)}`, "i").test(nwSpecialReceipt) &&
-        new RegExp(`deals save ${escapeRegExp(nwSpecialSaving)}`, "i").test(nwSpecialReceipt),
-      `New World receipt did not carry the single-item special and its limit: ${nwSpecialReceipt}`
-    );
-    assert(
-      /mix & match special/i.test(nwSpecialReceipt) &&
-        !/assorted multi-buy/i.test(nwSpecialReceipt),
-      `New World receipt labelled the single-item special as an assorted multi-buy: ${nwSpecialReceipt}`
-    );
-    await page.click("[data-close-receipt]");
-    await page.waitForFunction(() => !document.querySelector("#receipt-dialog")?.open);
-    await page.click("#clear-list");
-    await page.waitForFunction(
-      () => document.querySelectorAll("#list-items .list-item").length === 0,
-      null,
-      { timeout: 5000 }
-    );
-    const ilamStore = page
-      .locator("#store-list .store-selected")
-      .filter({ hasText: "Ilam" })
-      .first();
-    await removeStore(page, ilamStore);
-    await page.waitForFunction(
-      () => document.querySelectorAll("#store-list .store-selected").length === 2,
-      null,
-      { timeout: 5000 }
-    );
-    assert(
-      normalize(await page.locator("#store-counter").innerText()) === "2 / 6",
-      "store counter should return to 2 / 6 after removing New World Ilam"
-    );
+        .first();
+      await removeStore(page, ilamStore);
+      await page.waitForFunction(
+        () => document.querySelectorAll("#store-list .store-selected").length === 2,
+        null,
+        { timeout: 5000 }
+      );
+      assert(
+        normalize(await page.locator("#store-counter").innerText()) === "2 / 6",
+        "store counter should return to 2 / 6 after removing New World Ilam"
+      );
+    } else {
+      skipCheck(
+        "a limited New World single-item special",
+        "today's catalogue has no limited New World mix & match single-item special at Ilam"
+      );
+    }
 
     step(`PAK'nSAVE-only product: ${PAK_ONLY.name}`);
     let card = await searchProduct(page, PAK_ONLY);
@@ -2208,7 +2316,16 @@ async function main() {
       `browser console errors:\n${consoleErrors.join("\n")}`
     );
 
-    step("all availability, barcode, deal, picture and price-check checks passed");
+    if (skippedChecks.length > 0) {
+      console.log(
+        `[smoke] skipped ${skippedChecks.length} deal check(s) today's catalogues do not carry:\n  - ${skippedChecks.join(
+          "\n  - "
+        )}`
+      );
+    }
+    step(
+      "all availability, barcode, deal, picture and price-check checks the catalogue supports passed"
+    );
     console.log(`[smoke] PASS ${TARGET}`);
   } catch (error) {
     const failure = `Stage: ${smokeStage}\nURL: ${page.url()}\n\n${error?.stack || error}`;
