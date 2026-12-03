@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-03",
+  "fetchedAt": "2026-12-04",
   "sourceCheckedAt": "2026-12-02T17:27:05.000Z",
   "sourceDate": "2026-12-03",
   "stores": [
@@ -7,109 +7,109 @@
       "id": 8,
       "branch": "Auckland Airport",
       "checkedAt": "2026-12-02T16:04:14.000Z",
-      "priceCount": 8516
+      "priceCount": 8514
     },
     {
       "id": 9,
       "branch": "Auckland City",
       "checkedAt": "2026-12-02T16:04:30.000Z",
-      "priceCount": 10384
+      "priceCount": 10378
     },
     {
       "id": 15,
       "branch": "Beachlands",
       "checkedAt": "2026-12-02T16:08:44.000Z",
-      "priceCount": 10413
+      "priceCount": 10404
     },
     {
       "id": 18,
       "branch": "Birkenhead",
       "checkedAt": "2026-12-02T16:10:27.000Z",
-      "priceCount": 10836
+      "priceCount": 10832
     },
     {
       "id": 21,
       "branch": "Botany Downs",
       "checkedAt": "2026-12-02T16:11:14.000Z",
-      "priceCount": 10677
+      "priceCount": 10672
     },
     {
       "id": 24,
       "branch": "Browns Bay",
       "checkedAt": "2026-12-02T16:12:04.000Z",
-      "priceCount": 10798
+      "priceCount": 10794
     },
     {
       "id": 45,
       "branch": "Glenfield",
       "checkedAt": "2026-12-02T16:23:50.000Z",
-      "priceCount": 10590
+      "priceCount": 10586
     },
     {
       "id": 47,
       "branch": "Greenlane",
       "checkedAt": "2026-12-02T16:24:38.000Z",
-      "priceCount": 10907
+      "priceCount": 10900
     },
     {
       "id": 50,
       "branch": "Grey Lynn",
       "checkedAt": "2026-12-02T16:25:28.000Z",
-      "priceCount": 10617
+      "priceCount": 10613
     },
     {
       "id": 56,
       "branch": "Helensville",
       "checkedAt": "2026-12-02T16:28:04.000Z",
-      "priceCount": 7201
+      "priceCount": 7197
     },
     {
       "id": 57,
       "branch": "Henderson",
       "checkedAt": "2026-12-02T16:28:43.000Z",
-      "priceCount": 9764
+      "priceCount": 9762
     },
     {
       "id": 58,
       "branch": "Highland Park",
       "checkedAt": "2026-12-02T16:29:42.000Z",
-      "priceCount": 10711
+      "priceCount": 10699
     },
     {
       "id": 59,
       "branch": "Hobsonville",
       "checkedAt": "2026-12-02T16:29:54.000Z",
-      "priceCount": 9674
+      "priceCount": 9665
     },
     {
       "id": 61,
       "branch": "Howick",
       "checkedAt": "2026-12-02T16:30:59.000Z",
-      "priceCount": 8811
+      "priceCount": 8810
     },
     {
       "id": 70,
       "branch": "Kelston",
       "checkedAt": "2026-12-02T16:34:11.000Z",
-      "priceCount": 9723
+      "priceCount": 9720
     },
     {
       "id": 77,
       "branch": "Lynfield",
       "checkedAt": "2026-12-02T16:37:39.000Z",
-      "priceCount": 10483
+      "priceCount": 10480
     },
     {
       "id": 78,
       "branch": "Lynnmall",
       "checkedAt": "2026-12-02T16:38:28.000Z",
-      "priceCount": 10385
+      "priceCount": 10380
     },
     {
       "id": 81,
       "branch": "Mairangi Bay",
       "checkedAt": "2026-12-02T16:38:47.000Z",
-      "priceCount": 7615
+      "priceCount": 7611
     },
     {
       "id": 82,
@@ -121,187 +121,187 @@
       "id": 84,
       "branch": "Manukau",
       "checkedAt": "2026-12-02T16:39:52.000Z",
-      "priceCount": 10220
+      "priceCount": 10218
     },
     {
       "id": 85,
       "branch": "Manukau City Mall",
       "checkedAt": "2026-12-02T16:40:04.000Z",
-      "priceCount": 9568
+      "priceCount": 9560
     },
     {
       "id": 86,
       "branch": "Manurewa",
       "checkedAt": "2026-12-02T16:40:30.000Z",
-      "priceCount": 9544
+      "priceCount": 9542
     },
     {
       "id": 90,
       "branch": "Meadowbank",
       "checkedAt": "2026-12-02T16:41:59.000Z",
-      "priceCount": 10782
+      "priceCount": 10779
     },
     {
       "id": 91,
       "branch": "Meadowlands",
       "checkedAt": "2026-12-02T16:42:36.000Z",
-      "priceCount": 10279
+      "priceCount": 10274
     },
     {
       "id": 300323,
       "branch": "Metro Albert Street",
       "checkedAt": "2026-12-02T16:42:58.000Z",
-      "priceCount": 10732
+      "priceCount": 10729
     },
     {
       "id": 10,
       "branch": "Metro Auckland Victoria Street West",
       "checkedAt": "2026-12-02T16:43:15.000Z",
-      "priceCount": 9678
+      "priceCount": 9672
     },
     {
       "id": 300325,
       "branch": "Metro Halsey Street",
       "checkedAt": "2026-12-02T16:44:02.000Z",
-      "priceCount": 10732
+      "priceCount": 10729
     },
     {
       "id": 300326,
       "branch": "Metro Herne Bay",
       "checkedAt": "2026-12-02T16:44:26.000Z",
-      "priceCount": 10732
+      "priceCount": 10729
     },
     {
       "id": 92,
       "branch": "Milford",
       "checkedAt": "2026-12-02T16:44:41.000Z",
-      "priceCount": 10655
+      "priceCount": 10649
     },
     {
       "id": 97,
       "branch": "Mount Eden",
       "checkedAt": "2026-12-02T16:47:02.000Z",
-      "priceCount": 10858
+      "priceCount": 10852
     },
     {
       "id": 98,
       "branch": "Mount Roskill",
       "checkedAt": "2026-12-02T16:47:38.000Z",
-      "priceCount": 10668
+      "priceCount": 10660
     },
     {
       "id": 99,
       "branch": "Mount Wellington",
       "checkedAt": "2026-12-02T16:48:11.000Z",
-      "priceCount": 10435
+      "priceCount": 10433
     },
     {
       "id": 104,
       "branch": "Newmarket",
       "checkedAt": "2026-12-02T16:50:59.000Z",
-      "priceCount": 10649
+      "priceCount": 10642
     },
     {
       "id": 106,
       "branch": "Northcote",
       "checkedAt": "2026-12-02T16:51:52.000Z",
-      "priceCount": 9973
+      "priceCount": 9968
     },
     {
       "id": 108,
       "branch": "Northwest",
       "checkedAt": "2026-12-02T16:52:28.000Z",
-      "priceCount": 10032
+      "priceCount": 10027
     },
     {
       "id": 110,
       "branch": "Onehunga",
       "checkedAt": "2026-12-02T16:53:32.000Z",
-      "priceCount": 7311
+      "priceCount": 7309
     },
     {
       "id": 111,
       "branch": "Orewa",
       "checkedAt": "2026-12-02T16:53:58.000Z",
-      "priceCount": 10513
+      "priceCount": 10511
     },
     {
       "id": 116,
       "branch": "Pakuranga",
       "checkedAt": "2026-12-02T16:55:13.000Z",
-      "priceCount": 8952
+      "priceCount": 8947
     },
     {
       "id": 118,
       "branch": "Papakura",
       "checkedAt": "2026-12-02T16:56:41.000Z",
-      "priceCount": 9782
+      "priceCount": 9779
     },
     {
       "id": 120,
       "branch": "Papatoetoe",
       "checkedAt": "2026-12-02T16:56:51.000Z",
-      "priceCount": 8213
+      "priceCount": 8211
     },
     {
       "id": 124,
       "branch": "Ponsonby",
       "checkedAt": "2026-12-02T16:59:35.000Z",
-      "priceCount": 10796
+      "priceCount": 10792
     },
     {
       "id": 126,
       "branch": "Pt Chevalier",
       "checkedAt": "2026-12-02T17:00:00.000Z",
-      "priceCount": 10289
+      "priceCount": 10284
     },
     {
       "id": 127,
       "branch": "Pukekohe",
       "checkedAt": "2026-12-02T17:01:02.000Z",
-      "priceCount": 10264
+      "priceCount": 10262
     },
     {
       "id": 128,
       "branch": "Pukekohe South",
       "checkedAt": "2026-12-02T17:01:23.000Z",
-      "priceCount": 10811
+      "priceCount": 10810
     },
     {
       "id": 141,
       "branch": "Silverdale",
       "checkedAt": "2026-12-02T17:07:07.000Z",
-      "priceCount": 10713
+      "priceCount": 10711
     },
     {
       "id": 145,
       "branch": "St Johns",
       "checkedAt": "2026-12-02T17:09:45.000Z",
-      "priceCount": 10785
+      "priceCount": 10784
     },
     {
       "id": 146,
       "branch": "St Lukes",
       "checkedAt": "2026-12-02T17:10:02.000Z",
-      "priceCount": 10424
+      "priceCount": 10420
     },
     {
       "id": 149,
       "branch": "Sunnynook",
       "checkedAt": "2026-12-02T17:11:26.000Z",
-      "priceCount": 9958
+      "priceCount": 9955
     },
     {
       "id": 150,
       "branch": "Takanini",
       "checkedAt": "2026-12-02T17:11:39.000Z",
-      "priceCount": 10489
+      "priceCount": 10485
     },
     {
       "id": 151,
       "branch": "Takapuna",
       "checkedAt": "2026-12-02T17:12:30.000Z",
-      "priceCount": 10733
+      "priceCount": 10729
     },
     {
       "id": 157,
@@ -313,19 +313,19 @@
       "id": 163,
       "branch": "Three Kings",
       "checkedAt": "2026-12-02T17:18:04.000Z",
-      "priceCount": 9760
+      "priceCount": 9756
     },
     {
       "id": 172,
       "branch": "Waiata Shores",
       "checkedAt": "2026-12-02T17:22:27.000Z",
-      "priceCount": 10479
+      "priceCount": 10477
     },
     {
       "id": 155089,
       "branch": "Waiheke Island",
       "checkedAt": "2026-12-02T17:22:38.000Z",
-      "priceCount": 10714
+      "priceCount": 10709
     },
     {
       "id": 181,
@@ -337,13 +337,13 @@
       "id": 182,
       "branch": "Westgate",
       "checkedAt": "2026-12-02T17:25:31.000Z",
-      "priceCount": 9864
+      "priceCount": 9863
     },
     {
       "id": 185,
       "branch": "Whangaparaoa",
       "checkedAt": "2026-12-02T17:27:05.000Z",
-      "priceCount": 10499
+      "priceCount": 10497
     }
   ]
 }
