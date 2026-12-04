@@ -468,11 +468,13 @@ const HALAL_LABEL = /\b(?:halal|zabiha)\b/i;
 
 /* Producers that publish halal certification: Tegel and Rangitikei (HCS),
    Ingham's and Brink's (FIANZ), Bostock Brothers (HCS), Turk's (halal-compliant
-   Foxton plant), and Silver Fern Farms. `lines` limits a brand whose
-   certification covers only part of its range: Silver Fern Farms certifies
-   its beef and lamb, not its venison. `reason` overrides the certifier badge
-   where no single certifier is published. Keep the brand list in the UI note
-   in step with this table. */
+   Foxton plant), and Silver Fern Farms. OFSG (Old Fashion Small Goods) sells
+   its range as halal on the maker's own claim, with no certificate or
+   certifier published, so its badge says to check the pack instead of naming
+   one. `lines` limits a brand whose certification covers only part of its
+   range: Silver Fern Farms certifies its beef and lamb, not its venison.
+   `reason` overrides the certifier badge where no single certifier is
+   published. Keep the brand list in the UI note in step with this table. */
 const HALAL_PRODUCERS = new Map([
   ["tegel", { certifier: "HCS" }],
   ["rangitikei", { certifier: "HCS" }],
@@ -482,6 +484,7 @@ const HALAL_PRODUCERS = new Map([
   ["bostock brothers", { certifier: "HCS" }],
   ["turk's", { reason: "Halal-compliant plant" }],
   ["silver fern farms", { lines: new Set(["Beef", "Lamb"]), reason: "Beef & lamb certified" }],
+  ["ofsg", { reason: "Maker says halal · check the pack" }],
 ]);
 const HALAL_FLAGS = new WeakMap();
 
@@ -2652,7 +2655,7 @@ function renderCategories() {
     el.categoryNote.hidden = !halal;
     if (halal) {
       el.categoryNote.textContent =
-        "Halal-labelled packs plus brands certified halal: Tegel and Rangitikei (HCS), Ingham's and Brink's (FIANZ), Bostock Brothers (HCS), Turk's, and Silver Fern Farms beef and lamb. Many NZ packs carry no mark, and butcher-shop meat isn't in these supermarket price lists — ask the butcher for their certificate.";
+        "Halal-labelled packs plus brands certified halal: Tegel and Rangitikei (HCS), Ingham's and Brink's (FIANZ), Bostock Brothers (HCS), Turk's, and Silver Fern Farms beef and lamb. OFSG is here on the maker's own halal claim, so check the pack. Many NZ packs carry no mark, and butcher-shop meat isn't in these supermarket price lists — ask the butcher for their certificate.";
     }
   }
 }
