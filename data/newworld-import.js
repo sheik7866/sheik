@@ -1,6 +1,6 @@
 /* A small, dated New World price import.
    Shelf prices were read from New World's public online store pages for the
-   Point Chevalier store on 2026-12-04 (the demo's New World branch now matches
+   Point Chevalier store on 2026-12-05 (the demo's New World branch now matches
    this store). Club Deal prices are excluded: where a product had a member
    price, the regular shelf price is recorded instead so the comparison stays
    like-for-like.
@@ -9,8 +9,8 @@ window.GROCER_NEWWORLD_IMPORT = {
   storeId: "newworld",
   store: "New World",
   branch: "Point Chevalier",
-  fetchedAt: "2026-12-04",
-  checkedAt: "2026-12-03T13:17:37.978Z",
+  fetchedAt: "2026-12-05",
+  checkedAt: "2026-12-04T19:02:07.136Z",
   source: "https://www.newworld.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -128,8 +128,8 @@ window.GROCER_NEWWORLD_IMPORT = {
     "chicken-1kg": {
       name: "Skinless Chicken Breast",
       size: "1kg",
-      price: 9.49,
-      unit: "$9.49/1kg",
+      price: 15.69,
+      unit: "$15.69/1kg",
       sku: "5105651_kgm_000nw",
     },
     "laundry-1kg": {
