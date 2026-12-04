@@ -258,7 +258,37 @@ jobs:
           cache: npm
       - name: Install smoke-test dependencies
         run: npm ci
+      - name: Read the Playwright version
+        id: playwright
+        # The browser cache is keyed on the exact Playwright version, so a
+        # dependency bump misses it rather than restoring a build whose CLI
+        # cannot drive it. package-lock.json holds the resolved version; the
+        # range in package.json does not.
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          if [ -z "$version" ] || [ "$version" = "undefined" ]; then
+            echo "::error::Could not read the Playwright version from package-lock.json."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Playwright $version will be cached for its Chromium build."
+      - name: Cache Chromium for Playwright
+        # The browser download is the one part of this job whose duration the
+        # repository cannot influence, and a slow one pushed the smoke job from
+        # a couple of minutes to nearly half an hour. The cache key carries the
+        # runner OS and the Playwright version, so a stale build is never
+        # restored over the one the installed version expects; a miss just
+        # downloads and saves the new one.
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install Chromium
+        # Bounded so a stalled download fails the job in minutes instead of
+        # hanging on the six-hour default. --with-deps still installs the
+        # system libraries on a cache hit, which is quick; only the browser
+        # download (Chromium, its headless shell and ffmpeg) is skipped.
+        timeout-minutes: 15
         run: npx playwright install --with-deps chromium
       - name: Run live availability and barcode smoke test
         id: smoke
