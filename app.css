@@ -1281,10 +1281,10 @@
 
 .product__halal {
   justify-self: start;
+  max-width: 100%;
   margin-top: 0.18rem;
   padding: 0.11rem 0.42rem;
   font-size: 0.62rem;
-  white-space: nowrap;
 }
 
 .dialog__halal {
