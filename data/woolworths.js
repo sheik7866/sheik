@@ -5,8 +5,8 @@
    Do not edit by hand — re-run the script instead. */
 window.GROCER_WOOLWORTHS = {
   "fetchedAt": "2026-12-04",
-  "sourceCheckedAt": "2026-12-02T17:27:05.000Z",
-  "sourceDate": "2026-12-03",
+  "sourceCheckedAt": "2026-12-03T17:36:10.000Z",
+  "sourceDate": "2026-12-04",
   "source": "Grocer public price dataset (Woolworths NZ)",
   "note": "Per-branch Woolworths prices, read from grocer.nz's published static dataset. A product shows the price advertised today: the sale price when there is one, otherwise the shelf price. Club and multi-buy prices are excluded.",
   "stores": [
@@ -17,9 +17,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:04:14.000Z",
-      "priceCount": 8514,
-      "specialsCount": 2416
+      "checkedAt": "2026-12-03T16:04:21.000Z",
+      "priceCount": 8518,
+      "specialsCount": 2417
     },
     {
       "id": 9,
@@ -28,9 +28,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:04:30.000Z",
-      "priceCount": 10378,
-      "specialsCount": 2899
+      "checkedAt": "2026-12-03T16:04:35.000Z",
+      "priceCount": 10385,
+      "specialsCount": 2900
     },
     {
       "id": 15,
@@ -39,9 +39,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:08:44.000Z",
-      "priceCount": 10404,
-      "specialsCount": 2920
+      "checkedAt": "2026-12-03T16:09:30.000Z",
+      "priceCount": 10418,
+      "specialsCount": 2923
     },
     {
       "id": 18,
@@ -50,9 +50,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:10:27.000Z",
-      "priceCount": 10832,
-      "specialsCount": 3031
+      "checkedAt": "2026-12-03T16:11:02.000Z",
+      "priceCount": 10841,
+      "specialsCount": 3034
     },
     {
       "id": 21,
@@ -61,9 +61,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:11:14.000Z",
-      "priceCount": 10672,
-      "specialsCount": 3022
+      "checkedAt": "2026-12-03T16:11:41.000Z",
+      "priceCount": 10679,
+      "specialsCount": 3025
     },
     {
       "id": 24,
@@ -72,9 +72,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:12:04.000Z",
-      "priceCount": 10794,
-      "specialsCount": 3014
+      "checkedAt": "2026-12-03T16:12:49.000Z",
+      "priceCount": 10803,
+      "specialsCount": 3015
     },
     {
       "id": 45,
@@ -83,9 +83,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:23:50.000Z",
-      "priceCount": 10586,
-      "specialsCount": 2982
+      "checkedAt": "2026-12-03T16:23:29.000Z",
+      "priceCount": 10594,
+      "specialsCount": 2984
     },
     {
       "id": 47,
@@ -94,9 +94,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:24:38.000Z",
-      "priceCount": 10900,
-      "specialsCount": 3066
+      "checkedAt": "2026-12-03T16:24:36.000Z",
+      "priceCount": 10907,
+      "specialsCount": 3068
     },
     {
       "id": 50,
@@ -105,9 +105,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:25:28.000Z",
-      "priceCount": 10613,
-      "specialsCount": 2992
+      "checkedAt": "2026-12-03T16:25:24.000Z",
+      "priceCount": 10628,
+      "specialsCount": 2996
     },
     {
       "id": 56,
@@ -116,9 +116,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:28:04.000Z",
-      "priceCount": 7197,
-      "specialsCount": 2035
+      "checkedAt": "2026-12-03T16:27:57.000Z",
+      "priceCount": 7201,
+      "specialsCount": 2036
     },
     {
       "id": 57,
@@ -127,8 +127,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:28:43.000Z",
-      "priceCount": 9762,
+      "checkedAt": "2026-12-03T16:28:50.000Z",
+      "priceCount": 9772,
       "specialsCount": 2866
     },
     {
@@ -138,9 +138,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:29:42.000Z",
-      "priceCount": 10699,
-      "specialsCount": 3037
+      "checkedAt": "2026-12-03T16:29:26.000Z",
+      "priceCount": 10712,
+      "specialsCount": 3039
     },
     {
       "id": 59,
@@ -149,9 +149,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:29:54.000Z",
-      "priceCount": 9665,
-      "specialsCount": 2825
+      "checkedAt": "2026-12-03T16:29:20.000Z",
+      "priceCount": 9675,
+      "specialsCount": 2827
     },
     {
       "id": 61,
@@ -160,9 +160,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:30:59.000Z",
-      "priceCount": 8810,
-      "specialsCount": 2500
+      "checkedAt": "2026-12-03T16:30:34.000Z",
+      "priceCount": 8815,
+      "specialsCount": 2501
     },
     {
       "id": 70,
@@ -171,9 +171,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:34:11.000Z",
-      "priceCount": 9720,
-      "specialsCount": 2846
+      "checkedAt": "2026-12-03T16:34:19.000Z",
+      "priceCount": 9730,
+      "specialsCount": 2851
     },
     {
       "id": 77,
@@ -182,9 +182,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:37:39.000Z",
-      "priceCount": 10480,
-      "specialsCount": 2964
+      "checkedAt": "2026-12-03T16:37:26.000Z",
+      "priceCount": 10490,
+      "specialsCount": 2968
     },
     {
       "id": 78,
@@ -193,9 +193,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:38:28.000Z",
-      "priceCount": 10380,
-      "specialsCount": 2929
+      "checkedAt": "2026-12-03T16:38:04.000Z",
+      "priceCount": 10388,
+      "specialsCount": 2930
     },
     {
       "id": 81,
@@ -204,8 +204,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:38:47.000Z",
-      "priceCount": 7611,
+      "checkedAt": "2026-12-03T16:38:34.000Z",
+      "priceCount": 7616,
       "specialsCount": 2163
     },
     {
@@ -215,9 +215,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:39:11.000Z",
-      "priceCount": 6927,
-      "specialsCount": 2043
+      "checkedAt": "2026-12-03T16:39:13.000Z",
+      "priceCount": 6932,
+      "specialsCount": 2044
     },
     {
       "id": 84,
@@ -226,9 +226,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:39:52.000Z",
-      "priceCount": 10218,
-      "specialsCount": 2854
+      "checkedAt": "2026-12-03T16:39:35.000Z",
+      "priceCount": 10225,
+      "specialsCount": 2856
     },
     {
       "id": 85,
@@ -237,9 +237,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:40:04.000Z",
-      "priceCount": 9560,
-      "specialsCount": 2700
+      "checkedAt": "2026-12-03T16:39:51.000Z",
+      "priceCount": 9572,
+      "specialsCount": 2703
     },
     {
       "id": 86,
@@ -248,9 +248,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:40:30.000Z",
-      "priceCount": 9542,
-      "specialsCount": 2681
+      "checkedAt": "2026-12-03T16:40:32.000Z",
+      "priceCount": 9545,
+      "specialsCount": 2682
     },
     {
       "id": 90,
@@ -259,9 +259,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:41:59.000Z",
-      "priceCount": 10779,
-      "specialsCount": 3028
+      "checkedAt": "2026-12-03T16:42:03.000Z",
+      "priceCount": 10790,
+      "specialsCount": 3032
     },
     {
       "id": 91,
@@ -270,9 +270,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:42:36.000Z",
-      "priceCount": 10274,
-      "specialsCount": 2897
+      "checkedAt": "2026-12-03T16:42:18.000Z",
+      "priceCount": 10281,
+      "specialsCount": 2899
     },
     {
       "id": 300323,
@@ -281,9 +281,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:42:58.000Z",
-      "priceCount": 10729,
-      "specialsCount": 3009
+      "checkedAt": "2026-12-03T16:42:49.000Z",
+      "priceCount": 10740,
+      "specialsCount": 3012
     },
     {
       "id": 10,
@@ -292,8 +292,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:43:15.000Z",
-      "priceCount": 9672,
+      "checkedAt": "2026-12-03T16:43:20.000Z",
+      "priceCount": 9679,
       "specialsCount": 2830
     },
     {
@@ -303,9 +303,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:44:02.000Z",
-      "priceCount": 10729,
-      "specialsCount": 3009
+      "checkedAt": "2026-12-03T16:43:45.000Z",
+      "priceCount": 10740,
+      "specialsCount": 3012
     },
     {
       "id": 300326,
@@ -314,9 +314,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:44:26.000Z",
-      "priceCount": 10729,
-      "specialsCount": 3009
+      "checkedAt": "2026-12-03T16:44:22.000Z",
+      "priceCount": 10740,
+      "specialsCount": 3012
     },
     {
       "id": 92,
@@ -325,9 +325,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:44:41.000Z",
-      "priceCount": 10649,
-      "specialsCount": 2988
+      "checkedAt": "2026-12-03T16:44:47.000Z",
+      "priceCount": 10660,
+      "specialsCount": 2991
     },
     {
       "id": 97,
@@ -336,9 +336,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:47:02.000Z",
-      "priceCount": 10852,
-      "specialsCount": 3054
+      "checkedAt": "2026-12-03T16:46:48.000Z",
+      "priceCount": 10864,
+      "specialsCount": 3057
     },
     {
       "id": 98,
@@ -347,9 +347,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:47:38.000Z",
-      "priceCount": 10660,
-      "specialsCount": 3008
+      "checkedAt": "2026-12-03T16:47:44.000Z",
+      "priceCount": 10667,
+      "specialsCount": 3010
     },
     {
       "id": 99,
@@ -358,8 +358,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:48:11.000Z",
-      "priceCount": 10433,
+      "checkedAt": "2026-12-03T16:48:13.000Z",
+      "priceCount": 10440,
       "specialsCount": 2933
     },
     {
@@ -369,9 +369,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:50:59.000Z",
-      "priceCount": 10642,
-      "specialsCount": 2982
+      "checkedAt": "2026-12-03T16:50:58.000Z",
+      "priceCount": 10650,
+      "specialsCount": 2983
     },
     {
       "id": 106,
@@ -380,9 +380,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:51:52.000Z",
-      "priceCount": 9968,
-      "specialsCount": 2754
+      "checkedAt": "2026-12-03T16:52:01.000Z",
+      "priceCount": 9979,
+      "specialsCount": 2755
     },
     {
       "id": 108,
@@ -391,9 +391,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:52:28.000Z",
-      "priceCount": 10027,
-      "specialsCount": 2914
+      "checkedAt": "2026-12-03T16:52:37.000Z",
+      "priceCount": 10034,
+      "specialsCount": 2915
     },
     {
       "id": 110,
@@ -402,8 +402,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:53:32.000Z",
-      "priceCount": 7309,
+      "checkedAt": "2026-12-03T16:53:34.000Z",
+      "priceCount": 7311,
       "specialsCount": 2082
     },
     {
@@ -413,9 +413,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:53:58.000Z",
-      "priceCount": 10511,
-      "specialsCount": 2958
+      "checkedAt": "2026-12-03T16:54:06.000Z",
+      "priceCount": 10521,
+      "specialsCount": 2961
     },
     {
       "id": 116,
@@ -424,8 +424,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:55:13.000Z",
-      "priceCount": 8947,
+      "checkedAt": "2026-12-03T16:55:19.000Z",
+      "priceCount": 8951,
       "specialsCount": 2522
     },
     {
@@ -435,9 +435,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:56:41.000Z",
-      "priceCount": 9779,
-      "specialsCount": 2757
+      "checkedAt": "2026-12-03T16:56:49.000Z",
+      "priceCount": 9784,
+      "specialsCount": 2759
     },
     {
       "id": 120,
@@ -446,8 +446,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:56:51.000Z",
-      "priceCount": 8211,
+      "checkedAt": "2026-12-03T16:57:03.000Z",
+      "priceCount": 8212,
       "specialsCount": 2344
     },
     {
@@ -457,9 +457,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T16:59:35.000Z",
-      "priceCount": 10792,
-      "specialsCount": 3028
+      "checkedAt": "2026-12-03T16:59:49.000Z",
+      "priceCount": 10801,
+      "specialsCount": 3031
     },
     {
       "id": 126,
@@ -468,9 +468,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:00:00.000Z",
-      "priceCount": 10284,
-      "specialsCount": 2950
+      "checkedAt": "2026-12-03T17:00:02.000Z",
+      "priceCount": 10295,
+      "specialsCount": 2953
     },
     {
       "id": 127,
@@ -479,9 +479,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:01:02.000Z",
-      "priceCount": 10262,
-      "specialsCount": 2920
+      "checkedAt": "2026-12-03T17:01:15.000Z",
+      "priceCount": 10271,
+      "specialsCount": 2922
     },
     {
       "id": 128,
@@ -490,9 +490,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:01:23.000Z",
-      "priceCount": 10810,
-      "specialsCount": 3051
+      "checkedAt": "2026-12-03T17:01:38.000Z",
+      "priceCount": 10817,
+      "specialsCount": 3053
     },
     {
       "id": 141,
@@ -501,9 +501,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:07:07.000Z",
-      "priceCount": 10711,
-      "specialsCount": 3012
+      "checkedAt": "2026-12-03T17:08:47.000Z",
+      "priceCount": 10720,
+      "specialsCount": 3015
     },
     {
       "id": 145,
@@ -512,9 +512,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:09:45.000Z",
-      "priceCount": 10784,
-      "specialsCount": 3034
+      "checkedAt": "2026-12-03T17:12:48.000Z",
+      "priceCount": 10791,
+      "specialsCount": 3036
     },
     {
       "id": 146,
@@ -523,9 +523,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:10:02.000Z",
-      "priceCount": 10420,
-      "specialsCount": 2934
+      "checkedAt": "2026-12-03T17:13:00.000Z",
+      "priceCount": 10427,
+      "specialsCount": 2936
     },
     {
       "id": 149,
@@ -534,9 +534,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:11:26.000Z",
-      "priceCount": 9955,
-      "specialsCount": 2808
+      "checkedAt": "2026-12-03T17:14:53.000Z",
+      "priceCount": 9961,
+      "specialsCount": 2811
     },
     {
       "id": 150,
@@ -545,9 +545,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:11:39.000Z",
-      "priceCount": 10485,
-      "specialsCount": 2942
+      "checkedAt": "2026-12-03T17:15:15.000Z",
+      "priceCount": 10491,
+      "specialsCount": 2944
     },
     {
       "id": 151,
@@ -556,9 +556,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:12:30.000Z",
-      "priceCount": 10729,
-      "specialsCount": 3027
+      "checkedAt": "2026-12-03T17:16:34.000Z",
+      "priceCount": 10737,
+      "specialsCount": 3029
     },
     {
       "id": 157,
@@ -567,8 +567,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:15:11.000Z",
-      "priceCount": 7999,
+      "checkedAt": "2026-12-03T17:19:46.000Z",
+      "priceCount": 8001,
       "specialsCount": 2372
     },
     {
@@ -578,9 +578,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:18:04.000Z",
-      "priceCount": 9756,
-      "specialsCount": 2781
+      "checkedAt": "2026-12-03T17:23:50.000Z",
+      "priceCount": 9760,
+      "specialsCount": 2783
     },
     {
       "id": 172,
@@ -589,9 +589,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:22:27.000Z",
-      "priceCount": 10477,
-      "specialsCount": 2952
+      "checkedAt": "2026-12-03T17:29:47.000Z",
+      "priceCount": 10482,
+      "specialsCount": 2953
     },
     {
       "id": 155089,
@@ -600,9 +600,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:22:38.000Z",
-      "priceCount": 10709,
-      "specialsCount": 3012
+      "checkedAt": "2026-12-03T17:30:25.000Z",
+      "priceCount": 10719,
+      "specialsCount": 3016
     },
     {
       "id": 181,
@@ -611,9 +611,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:25:30.000Z",
-      "priceCount": 10604,
-      "specialsCount": 2978
+      "checkedAt": "2026-12-03T17:34:32.000Z",
+      "priceCount": 10614,
+      "specialsCount": 2979
     },
     {
       "id": 182,
@@ -622,9 +622,9 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:25:31.000Z",
-      "priceCount": 9863,
-      "specialsCount": 2871
+      "checkedAt": "2026-12-03T17:34:31.000Z",
+      "priceCount": 9871,
+      "specialsCount": 2873
     },
     {
       "id": 185,
@@ -633,8 +633,8 @@ window.GROCER_WOOLWORTHS = {
       "region": "NI",
       "address": "",
       "city": "Auckland",
-      "checkedAt": "2026-12-02T17:27:05.000Z",
-      "priceCount": 10497,
+      "checkedAt": "2026-12-03T17:36:10.000Z",
+      "priceCount": 10501,
       "specialsCount": 2971
     }
   ]
