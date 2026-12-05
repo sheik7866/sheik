@@ -12,7 +12,7 @@ name: Keep prices fresh
 # twenty seconds of a run of this keeper, so this keeper has been the only
 # clock for at least a week. It is not a spare; it is the clock.
 #
-# This keeper is a second clock, owned by the repository. It compares the dates
+# This keeper is the clock the repository owns. It compares the dates
 # in the committed data with today in Auckland and dispatches the deploy
 # workflow when they disagree. workflow_dispatch is the one event GITHUB_TOKEN
 # is allowed to start another workflow with, so the repository can heal a dead
