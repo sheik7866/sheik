@@ -394,12 +394,29 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+/* The deploy stamps the published build with the commit it ships, so this
+   checkout's own constant is only one of the values a current deployment may
+   report. A workflow run knows its commit and demands exactly that; a run
+   against the live site from a checkout cannot know it, so it accepts any
+   commit stamp as newer than the hand-written date it would otherwise want. */
+const SOURCE_BUILD = (() => {
+  const match = /window\.TROLLEYBIRD_BUILD = "([^"]+)"/.exec(
+    fs.readFileSync(new URL("../app.js", import.meta.url), "utf8")
+  );
+  return match ? match[1] : "";
+})();
+const DEPLOYED_SHA = (process.env.GITHUB_SHA || "").slice(0, 12);
+
 async function waitForCurrentBuild(page) {
   for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
       await page.waitForFunction(
-        () => window.TROLLEYBIRD_BUILD === "stock-vs-unpriced-2026-11-27",
-        null,
+        ({ source, sha }) => {
+          const seen = String(window.TROLLEYBIRD_BUILD || "");
+          if (sha) return seen === sha;
+          return seen === source || /^[0-9a-f]{12}$/.test(seen);
+        },
+        { source: SOURCE_BUILD, sha: DEPLOYED_SHA },
         { timeout: 5000 }
       );
       return;
@@ -407,7 +424,11 @@ async function waitForCurrentBuild(page) {
       await page.reload({ waitUntil: "domcontentloaded" });
     }
   }
-  throw new Error("the deployed app is still serving the previous build");
+  throw new Error(
+    `the deployed app is still serving the previous build (wanted ${
+      DEPLOYED_SHA || `${SOURCE_BUILD} or a commit stamp`
+    })`
+  );
 }
 
 async function cardText(page, sku) {
