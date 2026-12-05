@@ -13,6 +13,7 @@
     "staples:check": "node scripts/check-demo-staples.mjs",
     "gtins:pull": "node scripts/pull-gtins.mjs",
     "gtins:backfill": "node scripts/pull-grocer-gtins.mjs",
+    "gtins:audit": "node scripts/backfill-gtins-audit.mjs",
     "smoke:live": "node scripts/smoke-live.mjs",
     "barcode:check": "node scripts/check-barcode-margin.mjs"
   },
