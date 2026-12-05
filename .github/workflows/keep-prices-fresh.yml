@@ -7,6 +7,11 @@ name: Keep prices fresh
 # days can pass with no trigger at all. When both miss, nothing runs and
 # nothing fails: the site just keeps serving yesterday's prices in silence.
 #
+# As of 5 December 2026 the outside clock is delivering nothing at all: every
+# workflow_dispatch run of the deploy workflow in the record starts within
+# twenty seconds of a run of this keeper, so this keeper has been the only
+# clock for at least a week. It is not a spare; it is the clock.
+#
 # This keeper is a second clock, owned by the repository. It compares the dates
 # in the committed data with today in Auckland and dispatches the deploy
 # workflow when they disagree. workflow_dispatch is the one event GITHUB_TOKEN
@@ -14,11 +19,16 @@ name: Keep prices fresh
 # outside clock without another token, secret or service.
 on:
   schedule:
-    # Every fifteen minutes across the window that matters. Auckland midnight
-    # falls at 11:00 UTC in summer and 12:00 in winter, and Grocer republishes
-    # Woolworths around 05:00 NZ (17:00 UTC). The offsets keep these slots
-    # clear of the deploy workflow's own hourly schedule.
-    - cron: "7,22,37,52 10-20 * * *"
+    # Every fifteen minutes, around the clock. Staleness is a fact about the
+    # committed dates, not about the hour, and GitHub is not delivering the
+    # slots it is offered: between 28 November and 5 December this cron asked
+    # for roughly 310 runs and 11 arrived, about one and a half a day, at
+    # minutes (:44, :43, :57, :31) it never requested and often outside the
+    # daytime window this cron used to be limited to. A windowed cron
+    # therefore threw away ticks that had already arrived. A tick at any hour
+    # still compares the dates and dispatches only when they disagree, so
+    # widening the window costs nothing and keeps every late delivery useful.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -72,29 +82,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           force="${{ steps.check.outputs.force }}"
-          # The deploy workflow holds the pages concurrency group, so a
-          # dispatch during a running refresh would queue a second full scrape
-          # behind it rather than help. Wait for whatever is in flight, even
-          # when forced: a forced run adds nothing while a refresh is underway.
-          runs=$(gh run list --workflow=pages.yml --limit 20 --json status,createdAt)
-          busy=$(echo "$runs" | jq '[.[] | select(.status == "queued" or .status == "in_progress")] | length')
-          if [ "$busy" -gt 0 ]; then
-            echo "A deploy run is already queued or running; leaving it to finish."
-            exit 0
-          fi
-          # Space automatic retries. A refresh that keeps failing should be
-          # retried, but not in a tight loop that hammers the stores' APIs. A
-          # forced manual run is explicit, so it is never held back by spacing.
-          if [ "$force" != "true" ]; then
-            latest=$(echo "$runs" | jq -r '.[0].createdAt // ""')
-            if [ -n "$latest" ]; then
-              age=$(( $(date -u +%s) - $(date -u -d "$latest" +%s) ))
-              if [ "$age" -lt 1500 ]; then
-                echo "The last deploy run started ${age}s ago; retrying at most every 25 minutes."
-                exit 0
-              fi
-            fi
-          fi
+          # Nothing in flight and nothing recent is asked about before the
+          # dispatch, because a delivered tick is the only one there is. An
+          # earlier version skipped the dispatch while a deploy run was queued
+          # or running, and again when the last run had started within 25
+          # minutes; both guards suited a fifteen-minute tick, which this
+          # scheduler no longer produces. On 5 December the keeper's only run
+          # in seventeen hours arrived while a refresh was already running and
+          # left nothing behind, and the site served the previous day's prices
+          # until a push happened to refresh them seven hours later.
+          #
+          # Duplicates are cheap instead of dangerous. The deploy workflow
+          # holds the pages concurrency group with cancel-in-progress false, so
+          # a second dispatch waits for the running refresh and its gate then
+          # finds today's prices already committed: one job of about eight
+          # seconds. A refresh that genuinely failed is retried by the next
+          # tick, which is the whole point of the keeper.
           # Without force the gate is left to decide: it refreshes when the
           # fetched date is not today, and it still keeps the branch stock
           # coverage pull to Sundays. Forcing passes the same intent through.
@@ -111,3 +114,29 @@ jobs:
             exit 1
           fi
           echo "Dispatched the deploy workflow: prices are not dated $(TZ=Pacific/Auckland date +%F) (force ${force:-false})."
+
+      - name: Warn when this clock has been starved
+        # A tick that arrives is only half the story: the gaps between them are
+        # what leave the site stale. This cron asks for a run every fifteen
+        # minutes and GitHub has been delivering about one and a half a day, so
+        # record the real interval on each run instead of leaving it to be
+        # reconstructed from the run list after the fact. Nothing here fails:
+        # a starved clock still dispatches, and a warning says how thin the
+        # margin was.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh run list --workflow=keep-prices-fresh.yml --limit 10 \
+            --json databaseId,createdAt \
+            | jq -r --arg id "${{ github.run_id }}" \
+                '[.[] | select((.databaseId | tostring) != $id)] | .[0].createdAt // ""')
+          if [ -z "$previous" ]; then
+            echo "No earlier run of this keeper is recorded yet."
+            exit 0
+          fi
+          gap=$(( $(date -u +%s) - $(date -u -d "$previous" +%s) ))
+          minutes=$(( gap / 60 ))
+          echo "Previous keeper run: $previous, ${minutes} minutes ago."
+          if [ "$minutes" -gt 90 ]; then
+            echo "::warning::GitHub scheduled this cron every fifteen minutes, but the previous run was ${minutes} minutes ago. The daily refresh is arriving late or not at all, so a day of stale prices needs a push to heal it."
+          fi

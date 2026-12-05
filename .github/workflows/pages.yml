@@ -23,6 +23,16 @@ on:
   # keep-prices-fresh.yml watches the same two dates and dispatches this
   # workflow when they are out of date, so either clock can heal the other and
   # a dead outside clock no longer freezes prices without a sound.
+  #
+  # By 5 December 2026 the outside clock is not merely dead, it is absent: every
+  # workflow_dispatch run in the record starts within twenty seconds of a run of
+  # keep-prices-fresh.yml. What is actually left is the schedule below and the
+  # keeper's, and GitHub delivers those about once or twice a day each at
+  # arbitrary minutes rather than the nine and forty-four slots they ask for.
+  # So the gate is written to treat every delivered tick as the day's only
+  # chance -- it refreshes whenever the dates disagree, and an unnecessary tick
+  # costs one checkout and a jq check -- and the keeper no longer waits for a
+  # run in flight before dispatching, because waiting was how ticks were lost.
   schedule:
     - cron: "0 11-19 * * *"
   workflow_dispatch:
