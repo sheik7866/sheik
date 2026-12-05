@@ -168,6 +168,23 @@ jobs:
             exit 0
           fi
           npm run coverage:pull
+      - name: Refresh barcodes from the store product records
+        # Barcodes are not part of the nightly pull: Foodstuffs only exposes a
+        # GTIN in the product-detail endpoint, once per product, so this rides
+        # the Sunday run beside the coverage pull. The committed map is the
+        # cache, so the run only asks about products that still have no code,
+        # and a cap keeps a re-probe of the genuinely barcode-less ones from
+        # running away. A store that refuses the guest token must not cost the
+        # day's prices, so the step warns instead of failing the build.
+        if: github.ref == 'refs/heads/main' && needs.gate.outputs.refresh == 'true'
+        continue-on-error: true
+        run: |
+          if [ "${{ github.event.inputs.force }}" != "true" ] && [ "$(TZ=Pacific/Auckland date +%u)" != "7" ]; then
+            echo "Barcodes refresh on Sundays with the branch stock coverage pull."
+            exit 0
+          fi
+          LIMIT=5000 CONCURRENCY=6 npm run gtins:pull
+
       - name: Verify demo staples never fall back to an estimate
         # Runs on every build, not just refresh days: the committed data and the
         # staple mapping must agree before anything is published. The refresh
@@ -203,7 +220,18 @@ jobs:
           mkdir -p _site
           cp -R app.html app.css app.js scanner.js styles.css index.html \
                 demo-sku-map.js .nojekyll data vendor _site/
-          echo "Staged $(find _site -type f | wc -l) files, $(du -sh _site | cut -f1)."
+          # The ?v= stamps in the markup are dates a human last remembered to
+          # change, so a browser keeps whatever it cached under them. That is
+          # how a fix to the barcode map went unseen: data/gtins.js is fetched
+          # with the same stamp app.js carries, the stamp had not moved since
+          # 27 November, and the sheet went on reading the old map and saying
+          # "No barcode is recorded" while the deployed file already held the
+          # code. Stamp the deployed copies with this commit so every deploy
+          # asks for new URLs.
+          build="${GITHUB_SHA:0:12}"
+          sed -i -E "s/\?v=[A-Za-z0-9._-]+/?v=${build}/g" _site/app.html _site/index.html
+          sed -i -E "s/(window\.TROLLEYBIRD_BUILD = )\"[^\"]*\"/\1\"${build}\"/" _site/app.js
+          echo "Staged $(find _site -type f | wc -l) files, $(du -sh _site | cut -f1), stamped ${build}."
       - name: Verify the staged site
         # A new asset missing from the copy above, or a dev file that slips in,
         # fails here instead of publishing a broken or bloated site.
@@ -225,6 +253,17 @@ jobs:
               exit 1
             fi
           done
+          # A staging step that stops stamping would silently pin every asset
+          # to the last URL a browser saw, so check the stamp reached the copy.
+          build="${GITHUB_SHA:0:12}"
+          if ! grep -q "?v=${build}" _site/app.html; then
+            echo "::error::app.html was not stamped with ${build}; assets would stay cached."
+            exit 1
+          fi
+          if ! grep -q "window.TROLLEYBIRD_BUILD = \"${build}\"" _site/app.js; then
+            echo "::error::app.js was not stamped with ${build}; the barcode map would stay cached."
+            exit 1
+          fi
           missing=0
           while read -r ref; do
             path="${ref%%\?*}"
