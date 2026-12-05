@@ -169,21 +169,34 @@ jobs:
           fi
           npm run coverage:pull
       - name: Refresh barcodes from the store product records
+        id: barcodes
         # Barcodes are not part of the nightly pull: Foodstuffs only exposes a
-        # GTIN in the product-detail endpoint, once per product, so this rides
-        # the Sunday run beside the coverage pull. The committed map is the
-        # cache, so the run only asks about products that still have no code,
-        # and a cap keeps a re-probe of the genuinely barcode-less ones from
-        # running away. A store that refuses the guest token must not cost the
-        # day's prices, so the step warns instead of failing the build.
-        if: github.ref == 'refs/heads/main' && needs.gate.outputs.refresh == 'true'
+        # GTIN in the product-detail endpoint, once per product, so this takes
+        # the weekly slot rather than riding a price refresh. A product is
+        # missing a code because the source never published one for the branch
+        # that was asked, not because today's prices are late, so waiting for a
+        # stale-price day would leave new listings blank indefinitely.
+        #
+        # The committed map is the cache, so the run only asks about products
+        # that still have no code, and the cap keeps a re-probe of the genuinely
+        # barcode-less ones bounded. A store that refuses the guest token must
+        # not cost the day's prices, so the step warns instead of failing the
+        # build. The bot's own commit is skipped, so a refresh cannot start
+        # another refresh.
+        if: github.ref == 'refs/heads/main' && github.actor != 'github-actions[bot]'
         continue-on-error: true
         run: |
           if [ "${{ github.event.inputs.force }}" != "true" ] && [ "$(TZ=Pacific/Auckland date +%u)" != "7" ]; then
             echo "Barcodes refresh on Sundays with the branch stock coverage pull."
             exit 0
           fi
+          count() {
+            node -e 'const fs=require("fs"),vm=require("vm");const c={window:{}};vm.createContext(c);vm.runInContext(fs.readFileSync("data/gtins.js","utf8"),c);console.log(Object.keys(c.window.GROCER_GTINS).length);'
+          }
+          before=$(count)
           LIMIT=5000 CONCURRENCY=6 npm run gtins:pull
+          after=$(count)
+          echo "::notice::GTIN map went from $before to $after codes (+$((after - before)))."
 
       - name: Verify demo staples never fall back to an estimate
         # Runs on every build, not just refresh days: the committed data and the
@@ -192,8 +205,10 @@ jobs:
         run: npm run staples:check
       - name: Commit refreshed prices
         # A Woolworths-only retry must be committed too, or the next dispatch
-        # sees the same stale source date and pulls it again.
-        if: github.ref == 'refs/heads/main' && (needs.gate.outputs.refresh == 'true' || needs.gate.outputs.wow == 'true')
+        # sees the same stale source date and pulls it again. The step runs on
+        # every main build because a barcode refresh is a reason of its own to
+        # commit; when nothing under data/ changed it costs a git add and exits.
+        if: github.ref == 'refs/heads/main' && github.actor != 'github-actions[bot]'
         env:
           FULL_REFRESH: ${{ needs.gate.outputs.refresh }}
         run: |
@@ -207,8 +222,10 @@ jobs:
           today=$(TZ=Pacific/Auckland date +%F)
           if [ "$FULL_REFRESH" = "true" ]; then
             message="Refresh all store prices for $today"
-          else
+          elif git diff --cached --name-only | grep -qv '^data/gtins\.js$'; then
             message="Refresh Woolworths prices for $today"
+          else
+            message="Refresh barcodes for $today"
           fi
           git commit -m "$message"
           git push origin HEAD:main
