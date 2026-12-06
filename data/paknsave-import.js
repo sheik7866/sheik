@@ -1,6 +1,6 @@
 /* A small, dated PAK'nSAVE price import.
    Shelf prices were read from PAK'nSAVE's public online store pages for the
-   Mt Albert store on 2026-12-06, one category page at a time. Only products
+   Mt Albert store on 2026-12-07, one category page at a time. Only products
    that matched a demo staple like-for-like were kept, so 28 of 34 demo
    products have a real shelf price; everything else stays an estimate.
    These are one store's prices on one day: treat them as dated, not live. */
@@ -8,8 +8,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
   storeId: "paknsave",
   store: "PAK'nSAVE",
   branch: "Mt Albert",
-  fetchedAt: "2026-12-06",
-  checkedAt: "2026-12-05T17:47:57.096Z",
+  fetchedAt: "2026-12-07",
+  checkedAt: "2026-12-06T19:12:14.388Z",
   source: "https://www.paknsave.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -36,8 +36,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "yoghurt-1kg": {
       name: "Fresh 'n Fruity Greek Natural Thick 'n Creamy Yoghurt",
       size: "1kg",
-      price: 7.29,
-      unit: "$0.73/100g",
+      price: 5,
+      unit: "$0.50/100g",
       sku: "5281810_ea_000pns",
     },
     "bread-toast": {
@@ -78,8 +78,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "weebix-750": {
       name: "Sanitarium Weet-Bix Breakfast Cereal",
       size: "750g",
-      price: 6.59,
-      unit: "$0.88/100g",
+      price: 5.69,
+      unit: "$0.76/100g",
       sku: "5002800_ea_000pns",
     },
     "peas-1kg": {
@@ -113,8 +113,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "laundry-1kg": {
       name: "Surf Tropical Laundry Powder",
       size: "1kg",
-      price: 5.69,
-      unit: "$0.57/100g",
+      price: 4.79,
+      unit: "$0.48/100g",
       sku: "5210255_ea_000pns",
     },
     "dish-1l": {
@@ -169,15 +169,15 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "tomatoes-kg": {
       name: "Loose Red Tomatoes",
       size: "1kg",
-      price: 2.49,
-      unit: "$2.49/1kg",
+      price: 2.99,
+      unit: "$2.99/1kg",
       sku: "5040098_kgm_000pns",
     },
     "bacon-250": {
       name: "Grandpa's Meat & Bacon Co. Manuka Smoked Streaky Bacon",
       size: "250g",
-      price: 5,
-      unit: "$20.00/1kg",
+      price: 7.19,
+      unit: "$28.76/1kg",
       sku: "5033086_ea_000pns",
     },
     "tea-100": {
