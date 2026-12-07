@@ -1,6 +1,6 @@
 /* A small, dated New World price import.
    Shelf prices were read from New World's public online store pages for the
-   Point Chevalier store on 2026-12-07 (the demo's New World branch now matches
+   Point Chevalier store on 2026-12-08 (the demo's New World branch now matches
    this store). Club Deal prices are excluded: where a product had a member
    price, the regular shelf price is recorded instead so the comparison stays
    like-for-like.
@@ -9,8 +9,8 @@ window.GROCER_NEWWORLD_IMPORT = {
   storeId: "newworld",
   store: "New World",
   branch: "Point Chevalier",
-  fetchedAt: "2026-12-07",
-  checkedAt: "2026-12-06T19:12:14.388Z",
+  fetchedAt: "2026-12-08",
+  checkedAt: "2026-12-07T19:58:32.351Z",
   source: "https://www.newworld.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -65,8 +65,8 @@ window.GROCER_NEWWORLD_IMPORT = {
     "carrots-kg": {
       name: "Carrots",
       size: "1kg",
-      price: 2.99,
-      unit: "$2.99/1kg",
+      price: 2.79,
+      unit: "$2.79/1kg",
       sku: "5039965_kgm_000nw",
     },
     "pasta-500": {
@@ -163,8 +163,8 @@ window.GROCER_NEWWORLD_IMPORT = {
     "onions-kg": {
       name: "Brown Onions",
       size: "1kg",
-      price: 4.49,
-      unit: "$4.49/1kg",
+      price: 3.99,
+      unit: "$3.99/1kg",
       sku: "5045856_kgm_000nw",
     },
     "tomatoes-kg": {
