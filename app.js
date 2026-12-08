@@ -515,6 +515,12 @@ function branchHistoryKey(store) {
 function ensureBranchHistory(store) {
   const key = branchHistoryKey(store);
   if (!key || BRANCH_HISTORY_CACHE.has(key)) return;
+  // The four base branches publish no override file: their history is the
+  // banner's island series, so there is nothing to fetch.
+  if (BASE_STORE_IDS.has(key)) {
+    BRANCH_HISTORY_CACHE.set(key, { status: "missing" });
+    return;
+  }
   BRANCH_HISTORY_CACHE.set(key, { status: "loading" });
   const dir =
     store.chain === "wow" ? "data/price-history-woolworths" : "data/price-history-branches";
@@ -522,7 +528,8 @@ function ensureBranchHistory(store) {
     cache: "no-cache",
   })
     .then((res) => {
-      // The four base branches publish no override file; that is not an error.
+      // A branch with no override file is not an error; it falls back to the
+      // island series.
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
