@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Trolleybird demo — compare your shop across stores</title>
-  <meta name="description" content="Interactive demo of Trolleybird: pick your supermarkets, search a product and compare prices, price history and basket totals. Demo data only." />
+  <title>Trolleybird — compare your shop across stores</title>
+  <meta name="description" content="Trolleybird: pick your supermarkets, search a product and compare prices, price history and basket totals. Published branch prices only." />
   <meta name="theme-color" content="#fbf7ee" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23157a4b'/%3E%3Cpath d='M8 12h16l-1.6 8.8a2 2 0 0 1-2 1.7H11.6a2 2 0 0 1-2-1.7L8 12Z' fill='none' stroke='%23c6f26b' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 12 15 7M19.5 12 17 7' fill='none' stroke='%23c6f26b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -50,7 +50,6 @@
         </span>
         <span class="brand__name">Trolleybird</span>
       </a>
-      <span class="app-bar__tag">Interactive demo</span>
       <span class="price-freshness" id="price-freshness" hidden>
         <span class="price-freshness__dot" aria-hidden="true"></span>
         <span class="price-freshness__label">Shelf prices</span>
@@ -73,14 +72,14 @@
   <main id="main" class="app-main" tabindex="-1">
     <div class="app-intro">
       <div>
-        <p class="eyebrow"><span class="eyebrow__dot"></span>Working demo</p>
+        <p class="eyebrow"><span class="eyebrow__dot"></span>Price comparison</p>
         <h1>Compare your shop.</h1>
         <p class="app-intro__lede">
           Pick your PAK'nSAVE, New World and Woolworths branches, or check Four
           Square's weekly specials, then build a shopping list and compare the basket.
         </p>
         <details class="app-intro__about">
-          <summary>About the demo data</summary>
+          <summary>About the data</summary>
           <p>
             Scanned barcodes match products by their real GTIN, with a fallback to Open
             Food Facts. Searches also query Grocer's public product catalogue, so names,
@@ -91,7 +90,7 @@
             and club-member shelf tags are shown where the branch lists them, and basket
             totals pool assorted multi-buy groups across products plus club prices when
             the club-card switch is on. Four Square publishes only weekly specials, so its
-            demo branches show those advertised prices and mark everything else as having
+            branches show those advertised prices and mark everything else as having
             no published price; they are not included in basket totals. Woolworths prices
             come from Grocer's published per-store dataset and show the price advertised
             that day — the sale price when there is one, otherwise the shelf price.
@@ -246,7 +245,7 @@
         </section>
         <p class="empty" id="empty-products" hidden>
           Nothing matches that search. Try “milk”, “cheese”, “coffee”, or a barcode from
-          the demo catalogue.
+          the product catalogue.
         </p>
       </section>
 
@@ -350,7 +349,7 @@
       <p class="scan__hint" id="scan-hint">Hold the barcode inside the frame until it reads.</p>
 
       <div class="scan__actions">
-        <button class="btn btn--outline btn--sm" type="button" id="scan-demo">Use a demo barcode</button>
+        <button class="btn btn--outline btn--sm" type="button" id="scan-demo">Use a sample barcode</button>
         <label class="switch scan__mode" for="scan-add-mode">
           <input type="checkbox" id="scan-add-mode" />
           <span class="switch__track" aria-hidden="true"></span>
@@ -421,7 +420,7 @@
     <button class="toast__action" type="button" id="toast-action" hidden>Undo</button>
   </div>
 
-  <script src="app.js?v=branch-history-r10-2026-12-08" defer></script>
+  <script src="app.js?v=copy-r11-2026-12-08" defer></script>
   <script src="scanner.js" defer></script>
 </body>
 </html>

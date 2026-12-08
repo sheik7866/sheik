@@ -1,11 +1,11 @@
 /* =========================================================
-   Trolleybird — interactive demo
-   Client-side only: demo catalogue, real branch list, localStorage.
+   Trolleybird — price comparison
+   Client-side only: product catalogue, real branch list, localStorage.
    ========================================================= */
 
 /* The live smoke test waits for this marker so a just-deployed page cannot
    pass (or fail) against a cached copy of the previous app bundle. */
-window.TROLLEYBIRD_BUILD = "branch-history-r10-2026-12-08";
+window.TROLLEYBIRD_BUILD = "copy-r11-2026-12-08";
 
 /* Every PAK'nSAVE and New World branch, from the stores' public locators
    (scripts/pull-stores.mjs). Branches fall back to their banner's North or
@@ -1971,7 +1971,7 @@ function barcodeCard(product) {
         <button class="barcode-card__copy" type="button" data-copy-barcode="${code}">Copy barcode</button>
       </div>
       ${svg}
-      <p class="barcode-card__hint">Scan with the demo scanner, a barcode app or a checkout scanner. Turn the screen brightness up if it doesn't read.</p>
+      <p class="barcode-card__hint">Scan with the in-app scanner, a barcode app or a checkout scanner. Turn the screen brightness up if it doesn't read.</p>
       <p class="barcode-card__status" role="status" aria-live="polite"></p>
     </section>`;
 }
@@ -2817,8 +2817,8 @@ function renderStores() {
     : "Search for a PAK'nSAVE, New World, Four Square or Woolworths branch to start.";
   el.storeAdd.hidden = selected.length === 0;
   el.storeFoot.textContent = state.pro
-    ? `Pro demo: up to ${MAX_PRO_STORES} stores.`
-    : `Free demo covers ${MAX_FREE_STORES} stores. Turn on Pro for ${MAX_PRO_STORES}.`;
+    ? `Pro: up to ${MAX_PRO_STORES} stores.`
+    : `Free covers ${MAX_FREE_STORES} stores. Turn on Pro for ${MAX_PRO_STORES}.`;
   el.storeFoot.classList.toggle("is-pro", state.pro);
   renderStoreResults();
   renderTabs();
@@ -2976,7 +2976,7 @@ function renderProducts() {
   if (!el.emptyProducts.hidden) {
     el.emptyProducts.textContent = searchTerm
       ? `No products match “${searchTerm.length > 60 ? `${searchTerm.slice(0, 60)}…` : searchTerm}”. Try fewer or different words, or a barcode.`
-      : "Nothing matches that search. Try “milk”, “cheese”, “coffee”, or a barcode from the demo catalogue.";
+      : "Nothing matches that search. Try “milk”, “cheese”, “coffee”, or a barcode from the product catalogue.";
   }
   el.resultsLine.textContent = allProducts.length
     ? `${allProducts.length.toLocaleString("en-NZ")} product${allProducts.length === 1 ? "" : "s"}${queryLabel}${state.category !== "All" ? ` in ${state.category}` : ""} · showing ${products.length.toLocaleString("en-NZ")}${stores.length ? ` · priced at ${stores.length} store${stores.length === 1 ? "" : "s"}` : ""}`
@@ -2998,11 +2998,11 @@ function renderProducts() {
   const offerLookup = allProducts.length === 0 && barcodeLike;
   el.offLookup.hidden = !offerLookup || barcodePending;
   if (offerLookup && !barcodePending) {
-    el.offLookupText.textContent = `Barcode ${query} isn't in the demo catalogue.`;
+    el.offLookupText.textContent = `Barcode ${query} isn't in the product catalogue.`;
     el.offLookupButton.disabled = false;
   }
   if (barcodePending && !allProducts.length) {
-    el.emptyProducts.textContent = "Checking the demo catalogue for that barcode…";
+    el.emptyProducts.textContent = "Checking the product catalogue for that barcode…";
   }
 }
 
@@ -3450,7 +3450,7 @@ function receiptSummaryText(groups) {
   const best = availableGroups[0] || null;
   const dearest = availableGroups[availableGroups.length - 1] || null;
   const lines = [
-    `Trolleybird demo basket — ${receiptDate()}`,
+    `Trolleybird basket — ${receiptDate()}`,
     `${itemCount} item${itemCount === 1 ? "" : "s"} · ${groups.length} store${groups.length === 1 ? "" : "s"} compared`,
     "",
   ];
@@ -3531,7 +3531,7 @@ function renderReceipt() {
     <div class="receipt-paper">
       <div class="receipt-paper__top">
         <p class="receipt-paper__brand">Trolleybird</p>
-        <p class="receipt-paper__meta">${receiptDate()} · Interactive demo<br />Published prices, not live checkout data</p>
+        <p class="receipt-paper__meta">${receiptDate()} · Basket summary<br />Published prices, not live checkout data</p>
         <span class="receipt-item-count">${itemCount} item${itemCount === 1 ? "" : "s"} · ${groups.length} store${groups.length === 1 ? "" : "s"}</span>
       </div>
 
@@ -3840,7 +3840,7 @@ async function shareReceiptSummary() {
   const groups = receiptGroups();
   try {
     await navigator.share({
-      title: "Trolleybird demo basket",
+      title: "Trolleybird basket",
       text: receiptSummaryText(groups),
     });
     el.receiptStatus.textContent = "Summary shared.";
@@ -3934,8 +3934,8 @@ function addStore(storeId) {
   if (state.stores.length >= storeCap()) {
     toast(
       state.pro
-        ? `Pro demo is limited to ${MAX_PRO_STORES} stores.`
-        : `Free demo is limited to ${MAX_FREE_STORES} stores — turn on Pro.`
+        ? `Pro is limited to ${MAX_PRO_STORES} stores.`
+        : `Free is limited to ${MAX_FREE_STORES} stores — turn on Pro.`
     );
     return;
   }
@@ -4858,8 +4858,8 @@ el.proToggle.addEventListener("change", () => {
   renderAll();
   toast(
     state.pro
-      ? "Pro demo on: all stores and the full recorded price history."
-      : "Free demo: 6 stores and 3 months of history."
+      ? "Pro on: all stores and the full recorded price history."
+      : "Free: 6 stores and 3 months of history."
   );
 });
 
@@ -5381,7 +5381,7 @@ function renderGrocerResults() {
   }
 
   if (grocerStatus === "error") {
-    el.grocerStatus.textContent = "Couldn't reach Grocer's catalogue. The demo products above still work.";
+    el.grocerStatus.textContent = "Couldn't reach Grocer's catalogue. The built-in products above still work.";
     el.grocerResults.innerHTML = "";
     renderProducts();
     return;

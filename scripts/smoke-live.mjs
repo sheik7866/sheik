@@ -1133,7 +1133,7 @@ async function main() {
         }).format(new Date())
       );
       assert(
-        dealReceipt.includes(`${expectedReceiptDate} · Interactive demo`),
+        dealReceipt.includes(`${expectedReceiptDate} · Basket summary`),
         `receipt is not dated ${expectedReceiptDate} in Auckland: ${dealReceipt}`
       );
       assert(

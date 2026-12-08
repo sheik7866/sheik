@@ -1,5 +1,5 @@
 /* =========================================================
-   Trolleybird demo — camera barcode scanner
+   Trolleybird — camera barcode scanner
    Uses a locally vendored ZXing build (vendor/zxing.min.js).
    Frames are decoded in the page; nothing is uploaded.
    ========================================================= */
@@ -180,15 +180,15 @@
   function describeError(error) {
     const name = error && error.name;
     if (name === "NotAllowedError" || name === "SecurityError") {
-      return "Camera access was blocked. Allow the camera in your browser, or use a demo barcode.";
+      return "Camera access was blocked. Allow the camera in your browser, or use a sample barcode.";
     }
     if (name === "NotFoundError" || name === "OverconstrainedError") {
-      return "No camera was found on this device. Use a demo barcode instead.";
+      return "No camera was found on this device. Use a sample barcode instead.";
     }
     if (name === "NotReadableError" || name === "AbortError") {
-      return "The camera is busy in another app. Close it and try again, or use a demo barcode.";
+      return "The camera is busy in another app. Close it and try again, or use a sample barcode.";
     }
-    return "The camera couldn't start here. Use a demo barcode to try the scanner flow.";
+    return "The camera couldn't start here. Use a sample barcode to try the scanner flow.";
   }
 
   function handleRead(text, options) {
@@ -223,8 +223,8 @@
     const handled = result === true || Boolean(result && result.handled);
 
     if (!handled) {
-      setStatus((result && result.message) || `Barcode ${code} isn't in the demo catalogue.`, "warn");
-      hintEl.textContent = "Try the demo barcode button, or search by product name.";
+      setStatus((result && result.message) || `Barcode ${code} isn't in the product catalogue.`, "warn");
+      hintEl.textContent = "Try the sample barcode button, or search by product name.";
       return;
     }
 
@@ -250,7 +250,7 @@
     if (watchdog) clearTimeout(watchdog);
     watchdog = window.setTimeout(() => {
       if (dialog.open && video.videoWidth === 0) {
-        setStatus("This camera isn't sending a picture. Try switching camera, or use a demo barcode.", "warn");
+        setStatus("This camera isn't sending a picture. Try switching camera, or use a sample barcode.", "warn");
         hintEl.textContent = "The camera may be blocked by another app, or the device may not expose it to the browser.";
       }
     }, 12000);
@@ -287,7 +287,7 @@
     } catch (error) {
       stopStream();
       setStatus(describeError(error), "warn");
-      hintEl.textContent = "You can still use the demo barcode button, or type a barcode in the search box.";
+      hintEl.textContent = "You can still use the sample barcode button, or type a barcode in the search box.";
       if (demoBtn) demoBtn.focus();
     }
   }
