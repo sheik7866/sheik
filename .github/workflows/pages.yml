@@ -202,7 +202,21 @@ jobs:
         # Runs on every build, not just refresh days: the committed data and the
         # staple mapping must agree before anything is published. The refresh
         # also runs this check so a new catalogue can never commit past it.
-        run: npm run staples:check
+        #
+        # A Woolworths outage during a full refresh leaves yesterday's snapshot
+        # in place. That is a freshness gap, not a broken staple mapping, and
+        # failing on it here would discard the PAK'nSAVE and New World prices
+        # the same run pulled. The stale date is still reported, and the keeper
+        # retries Woolworths on its next tick. Outside a full refresh the check
+        # stays strict, as before.
+        env:
+          FULL_REFRESH: ${{ needs.gate.outputs.refresh }}
+        run: |
+          wow_fetched=$(jq -r '.fetchedAt // ""' data/woolworths-prices/index.json 2>/dev/null || true)
+          if [ "$FULL_REFRESH" = "true" ] && [ "$wow_fetched" != "$(TZ=Pacific/Auckland date +%F)" ]; then
+            export ALLOW_STALE_CHAINS=Woolworths
+          fi
+          npm run staples:check
       - name: Commit refreshed prices
         # A Woolworths-only retry must be committed too, or the next dispatch
         # sees the same stale source date and pulls it again. The step runs on

@@ -123,15 +123,29 @@ function aucklandDate(date = new Date()) {
 
 const TODAY = aucklandDate();
 
+/* A chain whose source was unavailable during this refresh keeps yesterday's
+   snapshot. That is a freshness gap, not a broken staple mapping, so the
+   refresh can name chains whose date alone must not fail the run. Missing
+   dates, missing files and mapping gaps still fail for every chain. */
+const ALLOW_STALE_CHAINS = new Set(
+  String(process.env.ALLOW_STALE_CHAINS || "")
+    .split(",")
+    .map((chain) => chain.trim())
+    .filter(Boolean)
+);
+
 function checkDated(chain, label, fetchedAt) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fetchedAt || "")) {
     note(chain, `${label}: no fetchedAt date`);
-  } else if (fetchedAt < TODAY) {
-    note(
-      chain,
-      `${label}: branch prices are from ${fetchedAt}, before today (${TODAY} in Pacific/Auckland)`
-    );
+    return;
   }
+  if (fetchedAt >= TODAY) return;
+  const text = `${label}: branch prices are from ${fetchedAt}, before today (${TODAY} in Pacific/Auckland)`;
+  if (ALLOW_STALE_CHAINS.has(chain)) {
+    console.warn(`[staples] tolerated stale source: ${text}`);
+    return;
+  }
+  note(chain, text);
 }
 
 function report(chain, store, staple, knownPrice, appId) {

@@ -100,6 +100,14 @@ async function api(body, attempt = 0) {
     body: JSON.stringify(body),
   });
 
+  // The guest JWT can expire during a long pull. Without this, every
+  // remaining subcategory failed with 401 and the run still wrote a catalogue
+  // with those departments missing.
+  if (res.status === 401 && attempt === 0) {
+    token = await guestToken();
+    return api(body, 1);
+  }
+
   if (res.status === 429 || res.status >= 500) {
     if (attempt >= 5) throw new Error(`API ${res.status} after ${attempt} retries`);
     const wait = 1000 * 2 ** attempt;
@@ -211,6 +219,11 @@ async function fetchLeaf(filter, label) {
       for (const [b, bCount] of Object.entries(brands).sort((a, b) => b[1] - a[1])) {
         const brandFilter = `${leafFilter} AND brand:${q(b)}`;
         const brandResult = await fetchQuery(brandFilter, `${leaf} / ${b} (${bCount})`);
+        if (brandResult.capped) {
+          throw new Error(
+            `${label} / ${leaf} / ${b} is still capped at the API's 1000-row ceiling`
+          );
+        }
         rows.push(...brandResult.rows);
       }
     } else {
@@ -247,6 +260,7 @@ async function main() {
 
   let done = 0;
   let cursor = 0;
+  const failures = [];
 
   async function worker() {
     while (cursor < pairs.length) {
@@ -260,6 +274,7 @@ async function main() {
         const rows = await fetchLeaf(filter, `${done}/${pairs.length} ${pair.department} / ${pair.subcategory}`);
         addRows(rows, pair.department, pair.subcategory);
       } catch (error) {
+        failures.push({ pair, message: error.message });
         console.error(`  FAILED ${pair.department} / ${pair.subcategory}: ${error.message}`);
       }
     }
@@ -267,7 +282,25 @@ async function main() {
 
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
+  // A catalogue with a department missing is worse than no catalogue: the
+  // build stamps it with today's date, so nothing retries and the gap reaches
+  // shoppers. Fail before the output file is touched and let the keeper run
+  // the whole pull again.
+  if (failures.length) {
+    const sample = failures
+      .slice(0, 5)
+      .map(({ pair, message }) => `${pair.department} / ${pair.subcategory}: ${message}`)
+      .join("; ");
+    throw new Error(
+      `${failures.length} of ${pairs.length} subcategories failed (${sample}` +
+        `${failures.length > 5 ? "; …" : ""}); refusing to write a partial catalogue`
+    );
+  }
+
   const products = [...seen.values()];
+  if (!products.length) {
+    throw new Error("The API returned no products; refusing to overwrite the catalogue");
+  }
   const output = {
     brand: brandKey,
     brandName: brand.name,

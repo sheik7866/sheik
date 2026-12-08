@@ -201,17 +201,29 @@ function main() {
   // Woolworths' branch prices come from Grocer's published per-store dataset.
   // Its CDN can be slow or unavailable, so keep yesterday's prices and report
   // the failure instead of losing the PAK'nSAVE and New World refresh.
+  let woolworthsRefreshed = true;
   try {
     run("scripts/pull-grocer-prices.mjs", {});
   } catch (error) {
+    woolworthsRefreshed = false;
     console.warn(`[refresh] Woolworths prices not refreshed: ${error.message}`);
   }
 
   // A staple whose mapping no longer reaches a published Woolworths price
-  // would silently fall back to an estimate, so this failure is not tolerated.
-  run("scripts/check-demo-staples.mjs", {});
+  // would silently fall back to an estimate, so that failure is not tolerated.
+  // A failed Woolworths pull is different: it leaves yesterday's snapshot in
+  // place, and failing on its date here would throw away the PAK'nSAVE and New
+  // World prices this run already published. Only that chain's date check is
+  // relaxed; its files and staple mappings are still verified.
+  run(
+    "scripts/check-demo-staples.mjs",
+    woolworthsRefreshed ? {} : { ALLOW_STALE_CHAINS: "Woolworths" }
+  );
 
-  console.log(`\n[refresh] prices checked for ${TODAY} (Pacific/Auckland)`);
+  console.log(
+    `\n[refresh] prices checked for ${TODAY} (Pacific/Auckland)` +
+      (woolworthsRefreshed ? "" : "; Woolworths kept its previous snapshot")
+  );
 }
 
 try {
