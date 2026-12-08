@@ -5,7 +5,7 @@
 
 /* The live smoke test waits for this marker so a just-deployed page cannot
    pass (or fail) against a cached copy of the previous app bundle. */
-window.TROLLEYBIRD_BUILD = "tablet-tabs-r4-2026-12-08";
+window.TROLLEYBIRD_BUILD = "live-history-r5-2026-12-08";
 
 /* Every PAK'nSAVE and New World branch, from the stores' public locators
    (scripts/pull-stores.mjs). Branches fall back to their banner's North or
@@ -148,8 +148,6 @@ for (const item of DEMO_PRODUCTS) {
   item.category = normalizeCategory(item.category);
 }
 
-const MONTHS = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
-
 /* The full PAK'nSAVE + New World catalogue, pulled from the stores' public
    pages. Each row is [id, name, brand, size, department, subcategory,
    paknsavePrice, newworldPrice, paknsaveUnit, newworldUnit] with prices in
@@ -169,7 +167,21 @@ let GTINS_STATE = Object.keys(GTINS).length ? "ready" : "idle";
 let gtinsPromise = null;
 let searchPrewarmed = false;
 
-window.TROLLEYBIRD_DATA = { coverage: false, gtins: GTINS_STATE === "ready" };
+/* Recorded daily shelf prices, lazy-loaded with the product dialog. The file
+   is a set of change points per island list, so it stays small enough to ship
+   even after a year of nightly pulls. */
+let PRICE_HISTORY =
+  window.GROCER_PRICE_HISTORY && typeof window.GROCER_PRICE_HISTORY === "object"
+    ? window.GROCER_PRICE_HISTORY
+    : null;
+let HISTORY_STATE = PRICE_HISTORY?.dates?.length ? "ready" : "idle";
+let historyPromise = null;
+
+window.TROLLEYBIRD_DATA = {
+  coverage: false,
+  gtins: GTINS_STATE === "ready",
+  history: HISTORY_STATE === "ready",
+};
 
 /* Data files stay outside the initial HTML so the shell can render without
    paying for barcode and branch-coverage data first. */
@@ -452,6 +464,39 @@ function ensureGtins() {
     },
     () => {
       if (gtinsPromise === promise) gtinsPromise = null;
+    }
+  );
+  return promise;
+}
+
+function ensurePriceHistory() {
+  if (HISTORY_STATE === "ready") return Promise.resolve(true);
+  if (historyPromise) return historyPromise;
+  HISTORY_STATE = "loading";
+  const promise = loadDataScript(
+    "GROCER_PRICE_HISTORY",
+    `data/price-history.js?v=${window.TROLLEYBIRD_BUILD}`
+  )
+    .then((data) => {
+      PRICE_HISTORY = data;
+      HISTORY_STATE = "ready";
+      window.TROLLEYBIRD_DATA.history = true;
+      if (dialogProductId && el.dialog.open) openProduct(dialogProductId);
+      return true;
+    })
+    .catch((error) => {
+      HISTORY_STATE = "error";
+      console.warn("Price history unavailable", error);
+      if (dialogProductId && el.dialog.open) openProduct(dialogProductId);
+      return false;
+    });
+  historyPromise = promise;
+  promise.then(
+    () => {
+      if (historyPromise === promise) historyPromise = null;
+    },
+    () => {
+      if (historyPromise === promise) historyPromise = null;
     }
   );
   return promise;
@@ -946,21 +991,6 @@ function saveState() {
 }
 
 /* ---------- Demo pricing ---------- */
-
-function hash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i += 1) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function noise(seed, min, max) {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  const fraction = x - Math.floor(x);
-  return min + fraction * (max - min);
-}
 
 function roundPrice(value) {
   return Math.round(value * 20) / 20;
@@ -1647,19 +1677,57 @@ function unitPriceForProduct(product) {
   return best ? unitPriceFor(product, best.store) : baseUnitPriceFor(product);
 }
 
-function historyFor(productId, storeId, months) {
-  const p = PRODUCT_MAP.get(productId);
-  const s = STORE_MAP.get(storeId);
-  const current = priceFor(productId, storeId);
-  if (!p || !s || current == null) return [];
-  const values = MONTHS.slice(12 - months).map((label, index) => {
-    const monthIndex = 12 - months + index;
-    const drift = (monthIndex - 11) * 0.004;
-    const jitter = noise(hash(productId + storeId + monthIndex), -0.09, 0.09);
-    return roundPrice(current * (1 + drift + jitter));
-  });
-  values[values.length - 1] = current;
-  return values;
+/* Recorded history for the store's island price list. The data file stores
+   only change points, so carry each day forward from the last one. A 0 point
+   means the pack left that list; those days are skipped and the line resumes
+   if it comes back. */
+function recordedHistoryFor(productId, storeId, months) {
+  if (!PRICE_HISTORY?.dates?.length) return null;
+  const store = STORE_MAP.get(storeId);
+  const dates = PRICE_HISTORY.dates;
+  // A curated staple stands for a real pack; its history is keyed by that
+  // pack's catalogue id, not by the demo id.
+  const catalogueId = store ? catalogueIdFor(productId, store) : null;
+  const points = catalogueId ? PRICE_HISTORY.zones?.[store.zone]?.[catalogueId] : null;
+  if (!store || !points?.length) return null;
+
+  const lastDay = dates.length - 1;
+  const lastDate = new Date(`${dates[lastDay]}T00:00:00Z`);
+  const cutoff = new Date(lastDate);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
+  let start = 0;
+  while (start < lastDay && new Date(`${dates[start]}T00:00:00Z`) < cutoff) start += 1;
+
+  let price = null;
+  for (const [day, cents] of points) {
+    if (day > start) break;
+    price = cents;
+  }
+  if (price == null) {
+    if (points[0][0] > lastDay) return null;
+    [start, price] = points[0];
+  }
+
+  const byDay = new Map(points.map(([day, cents]) => [day, cents]));
+  const values = [];
+  const labels = [];
+  for (let day = start; day <= lastDay; day += 1) {
+    if (byDay.has(day)) price = byDay.get(day);
+    // Keep unavailable days as gaps so the x-axis still represents time.
+    values.push(price > 0 ? price / 100 : null);
+    labels.push(dates[day]);
+  }
+  while (values.length && values[0] == null) {
+    values.shift();
+    labels.shift();
+  }
+  while (values.length && values[values.length - 1] == null) {
+    values.pop();
+    labels.pop();
+  }
+  const present = values.filter((value) => value != null).length;
+  if (!present) return null;
+  return { values, labels, present, store };
 }
 
 /* ---------- GTIN barcodes ---------- */
@@ -3946,36 +4014,50 @@ el.toastAction.addEventListener("click", () => {
 /* ---------- Product dialog ---------- */
 
 function sparkline(values) {
-  if (values.length < 2) return "";
+  const present = values.filter((value) => value != null);
+  if (present.length < 2) return "";
   const width = 440;
   const height = 96;
   const pad = 8;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const min = Math.min(...present);
+  const max = Math.max(...present);
+  const flat = max === min;
   const span = max - min || 1;
+  let line = "";
+  let drawing = false;
   const points = values.map((value, index) => {
+    if (value == null) {
+      drawing = false;
+      return null;
+    }
     const x = pad + (index / (values.length - 1)) * (width - pad * 2);
-    const y = height - pad - ((value - min) / span) * (height - pad * 2);
+    const y = flat
+      ? height / 2
+      : height - pad - ((value - min) / span) * (height - pad * 2);
+    line += `${drawing ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)} `;
+    drawing = true;
     return [x, y];
   });
-  const line = points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const area = `${line} L${(width - pad).toFixed(1)} ${height - pad} L${pad} ${height - pad} Z`;
+  const hasGaps = points.some((point) => point == null);
+  const area = hasGaps
+    ? ""
+    : `${line}L${(width - pad).toFixed(1)} ${height - pad} L${pad} ${height - pad} Z`;
+  const last = points.filter(Boolean).at(-1);
   return `
-    <svg class="history-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Price history from ${money.format(values[0])} to ${money.format(values[values.length - 1])}">
-      <path d="${area}" class="history-chart__area" />
-      <path d="${line}" class="history-chart__line" />
-      ${points
-        .map(([x, y], index) =>
-          index === points.length - 1
-            ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" class="history-chart__dot" />`
-            : ""
-        )
-        .join("")}
+    <svg class="history-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Price history from ${money.format(present[0])} to ${money.format(present[present.length - 1])}">
+      ${flat || hasGaps ? "" : `<path d="${area}" class="history-chart__area" />`}
+      <path d="${line.trim()}" class="history-chart__line" />
+      ${last ? `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4" class="history-chart__dot" />` : ""}
     </svg>`;
 }
 
-function historyLabels(months) {
-  return MONTHS.slice(12 - months);
+function historyLabels(history) {
+  const count = history.labels.length;
+  const picks =
+    count <= 4
+      ? history.labels.map((_, index) => index)
+      : [0, Math.round((count - 1) / 3), Math.round((2 * (count - 1)) / 3), count - 1];
+  return [...new Set(picks)].map((index) => shortDate(history.labels[index]));
 }
 
 let dialogProductId = null;
@@ -4136,7 +4218,22 @@ function openProduct(productId) {
   const hasSpecialsOnlyPrice = offers.some((offer) => offer.store.specialsOnly);
   const specialsOnlySelection =
     selectedStores().length > 0 && selectedStores().every((store) => store.specialsOnly);
-  const historyStore = offers.find((offer) => !offer.store.specialsOnly) || null;
+  // Prefer a banner and island we record, even when a Woolworths branch is
+  // cheaper, so the chart matches the store it names.
+  const historyStore =
+    offers.find(
+      (offer) => !offer.store.specialsOnly && ZONE_KEYS.includes(offer.store.zone)
+    ) ||
+    offers.find((offer) => !offer.store.specialsOnly) ||
+    null;
+  const recordedHistory = historyStore
+    ? recordedHistoryFor(productId, historyStore.store.id, months)
+    : null;
+  const historyZone = historyStore ? CATALOGUE?.zones?.[historyStore.store.zone] : null;
+  const historySource = historyZone
+    ? `${historyZone.name} ${historyZone.island}`
+    : historyStore?.store.name || "";
+  if (historyStore && HISTORY_STATE === "idle") ensurePriceHistory();
   const catalogueSourceNote = specialsOnlySelection
     ? `${specialsOnlyChainLabel(selectedStores())} ${specialsOnlyPublish(
         selectedStores()
@@ -4269,14 +4366,34 @@ function openProduct(productId) {
     <section class="dialog__history" aria-label="Price history">
       <div class="dialog__history-head">
         <h3>Price history</h3>
-        <span>${offers.length ? (historyStore ? "Illustrative history · demo data" : "Weekly special only") : "No price history"}</span>
+        <span>${
+          offers.length
+            ? historyStore
+              ? recordedHistory
+                ? `${recordedHistory.values.length} daily ${recordedHistory.values.length === 1 ? "check" : "checks"} · ${shortDate(recordedHistory.labels[0])}–${shortDate(recordedHistory.labels.at(-1))}`
+                : HISTORY_STATE === "loading"
+                  ? "Loading recorded prices…"
+                  : HISTORY_STATE === "error"
+                    ? "Recorded history unavailable"
+                    : "No recorded history"
+              : "Weekly special only"
+            : "No price history"
+        }</span>
       </div>
       ${
         offers.length
           ? historyStore
-            ? `${sparkline(historyFor(productId, historyStore.store.id, months))}
-             <div class="history-labels">${historyLabels(months).map((m) => `<span>${m}</span>`).join("")}</div>
-             <p class="dialog__note">Showing ${escapeHtml(storeLabel(historyStore.store))}. Prices elsewhere move differently — that's the point.</p>`
+            ? recordedHistory
+              ? recordedHistory.present >= 2
+                ? `${sparkline(recordedHistory.values)}
+             <div class="history-labels">${historyLabels(recordedHistory).map((label) => `<span>${label}</span>`).join("")}</div>
+             <p class="dialog__note">Recorded daily from the ${escapeHtml(historySource)} shelf-price list. ${escapeHtml(historyStore.store.branch)} branch prices can differ; weekly specials are excluded.</p>`
+                : `<p class="dialog__note">First recorded at ${money.format(recordedHistory.values[0])} on ${shortDate(recordedHistory.labels[0])}. The chart starts at the next daily check.</p>`
+              : HISTORY_STATE === "loading"
+                ? `<p class="dialog__empty">Loading recorded prices…</p>`
+                : HISTORY_STATE === "error"
+                  ? `<p class="dialog__empty">Recorded price history could not be loaded.</p>`
+                  : `<p class="dialog__empty">No recorded price history for this product yet. Daily checks start with the next refresh.</p>`
             : `<p class="dialog__empty">${escapeHtml(specialsOnlyChainLabel(specialsOnlySelected))} ${specialsOnlyPublish(specialsOnlySelected)} weekly specials only, so there is no price history.</p>`
           : `<p class="dialog__empty">${unavailable.length ? "No price history at your selected stores." : specialsOnlySelected.length ? specialsOnlyChainLabel(specialsOnlySelected) + " " + specialsOnlyPublish(specialsOnlySelected) + " weekly specials only; there is no price history for this product." : "Pick a store to see its price history."}</p>`
       }
@@ -4612,7 +4729,11 @@ el.proToggle.addEventListener("change", () => {
   }
   saveState();
   renderAll();
-  toast(state.pro ? "Pro demo on: all stores and 12 months of history." : "Free demo: 6 stores and 3 months of history.");
+  toast(
+    state.pro
+      ? "Pro demo on: all stores and the full recorded price history."
+      : "Free demo: 6 stores and 3 months of history."
+  );
 });
 
 el.clubToggle.addEventListener("change", () => {

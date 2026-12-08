@@ -180,6 +180,19 @@ function main() {
     CHECKED_AT: checkedAt,
   });
 
+  // Record today's island shelf prices as a new history point. It reads the
+  // catalogue that was just built, and is a no-op if that date is already in
+  // the history (a rerun or a woolworths-only retry). Keep the history beside
+  // the catalogue so a test run with OUT does not write into data/.
+  const historyOut =
+    path.resolve(CATALOGUE_OUT) === path.join(ROOT, "data/catalogue.js")
+      ? path.join(ROOT, "data/price-history.js")
+      : path.join(path.dirname(path.resolve(CATALOGUE_OUT)), "price-history.js");
+  run("scripts/build-price-history.mjs", {
+    CATALOGUE: CATALOGUE_OUT,
+    HISTORY: historyOut,
+  });
+
   for (const store of STORES) {
     if (store.importFile) updateImport(store, checkedAt);
   }

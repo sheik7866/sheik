@@ -271,7 +271,7 @@ jobs:
           # shipped assets are listed here as well as the referenced ones below.
           for required in app.html app.css app.js scanner.js styles.css \
                           index.html demo-sku-map.js .nojekyll data \
-                          data/catalogue.js data/store-prices \
+                          data/catalogue.js data/price-history.js data/store-prices \
                           data/woolworths-prices vendor/zxing.min.js; do
             if [ ! -e "_site/$required" ]; then
               echo "::error::_site is missing $required; add it to the staging step."
