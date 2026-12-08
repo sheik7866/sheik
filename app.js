@@ -5,7 +5,7 @@
 
 /* The live smoke test waits for this marker so a just-deployed page cannot
    pass (or fail) against a cached copy of the previous app bundle. */
-window.TROLLEYBIRD_BUILD = "live-history-r5-2026-12-08";
+window.TROLLEYBIRD_BUILD = "branch-history-r10-2026-12-08";
 
 /* Every PAK'nSAVE and New World branch, from the stores' public locators
    (scripts/pull-stores.mjs). Branches fall back to their banner's North or
@@ -176,6 +176,7 @@ let PRICE_HISTORY =
     : null;
 let HISTORY_STATE = PRICE_HISTORY?.dates?.length ? "ready" : "idle";
 let historyPromise = null;
+const BRANCH_HISTORY_CACHE = new Map();
 
 window.TROLLEYBIRD_DATA = {
   coverage: false,
@@ -500,6 +501,41 @@ function ensurePriceHistory() {
     }
   );
   return promise;
+}
+
+/* Branch history is one small per-branch file, loaded only when the dialog
+   needs that branch. A Foodstuffs file holds only the branch's overrides on
+   the island list; a Woolworths file holds the branch's whole series from the
+   daily Grocer pulls. A 0 point means the product left that branch's range
+   (or, for Foodstuffs, that the branch stopped overriding the island list). */
+function branchHistoryKey(store) {
+  return store?.storeId ? String(store.storeId) : "";
+}
+
+function ensureBranchHistory(store) {
+  const key = branchHistoryKey(store);
+  if (!key || BRANCH_HISTORY_CACHE.has(key)) return;
+  BRANCH_HISTORY_CACHE.set(key, { status: "loading" });
+  const dir =
+    store.chain === "wow" ? "data/price-history-woolworths" : "data/price-history-branches";
+  fetch(`${dir}/${encodeURIComponent(key)}.json?v=${window.TROLLEYBIRD_BUILD}`, {
+    cache: "no-cache",
+  })
+    .then((res) => {
+      // The four base branches publish no override file; that is not an error.
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    })
+    .then((data) => {
+      BRANCH_HISTORY_CACHE.set(key, data ? { status: "ready", data } : { status: "missing" });
+      if (dialogProductId && el.dialog.open) openProduct(dialogProductId);
+    })
+    .catch((error) => {
+      BRANCH_HISTORY_CACHE.set(key, { status: "error" });
+      console.warn(`Branch price history unavailable for ${key}`, error);
+      if (dialogProductId && el.dialog.open) openProduct(dialogProductId);
+    });
 }
 
 /* Halal is a dietary browse category, not a store aisle: the catalogue has no
@@ -1677,19 +1713,34 @@ function unitPriceForProduct(product) {
   return best ? unitPriceFor(product, best.store) : baseUnitPriceFor(product);
 }
 
-/* Recorded history for the store's island price list. The data file stores
-   only change points, so carry each day forward from the last one. A 0 point
-   means the pack left that list; those days are skipped and the line resumes
-   if it comes back. */
+/* Recorded history for one branch. A Woolworths file is the branch's whole
+   price series; a Foodstuffs file holds only overrides, so the banner's island
+   list supplies the base price. Both are change points, so carry each forward
+   day by day. A 0 zone point is a gap, and a 0 branch point means the branch
+   stopped listing the product (or stopped overriding the island list). */
 function recordedHistoryFor(productId, storeId, months) {
-  if (!PRICE_HISTORY?.dates?.length) return null;
   const store = STORE_MAP.get(storeId);
-  const dates = PRICE_HISTORY.dates;
+  if (!store) return null;
   // A curated staple stands for a real pack; its history is keyed by that
   // pack's catalogue id, not by the demo id.
-  const catalogueId = store ? catalogueIdFor(productId, store) : null;
-  const points = catalogueId ? PRICE_HISTORY.zones?.[store.zone]?.[catalogueId] : null;
-  if (!store || !points?.length) return null;
+  const catalogueId = catalogueIdFor(productId, store);
+  if (!catalogueId) return null;
+  // The cache is keyed by the branch's storeId, not the catalogue store id.
+  const branchEntry = BRANCH_HISTORY_CACHE.get(branchHistoryKey(store));
+  const branchData = branchEntry?.status === "ready" ? branchEntry.data : null;
+  const branchPoints = branchData?.series?.[catalogueId];
+
+  // Woolworths publishes each branch's own price list, with no island base.
+  // Its file carries the snapshot dates the series was recorded from.
+  if (store.chain === "wow") {
+    if (!branchData?.dates?.length || !branchPoints?.length) return null;
+    return branchHistorySeries(branchData.dates, branchPoints, months, store);
+  }
+
+  if (!PRICE_HISTORY?.dates?.length) return null;
+  const dates = PRICE_HISTORY.dates;
+  const basePoints = PRICE_HISTORY.zones?.[store.zone]?.[catalogueId];
+  if (!basePoints?.length && !branchPoints?.length) return null;
 
   const lastDay = dates.length - 1;
   const lastDate = new Date(`${dates[lastDay]}T00:00:00Z`);
@@ -1698,22 +1749,74 @@ function recordedHistoryFor(productId, storeId, months) {
   let start = 0;
   while (start < lastDay && new Date(`${dates[start]}T00:00:00Z`) < cutoff) start += 1;
 
-  let price = null;
-  for (const [day, cents] of points) {
-    if (day > start) break;
-    price = cents;
-  }
-  if (price == null) {
-    if (points[0][0] > lastDay) return null;
-    [start, price] = points[0];
+  const baseByDay = new Map((basePoints || []).map(([day, cents]) => [day, cents]));
+  const branchChanges = [];
+  if (branchPoints?.length && Array.isArray(branchData.dates)) {
+    for (const [day, cents] of branchPoints) {
+      const date = branchData.dates[day];
+      if (date) branchChanges.push([date, cents]);
+    }
   }
 
-  const byDay = new Map(points.map(([day, cents]) => [day, cents]));
+  // Carry the last base point into a window that starts after it.
+  let base = null;
+  for (const [day, cents] of basePoints || []) {
+    if (day > start) break;
+    base = cents;
+  }
+  let override = 0;
+  let branchIndex = 0;
   const values = [];
   const labels = [];
   for (let day = start; day <= lastDay; day += 1) {
-    if (byDay.has(day)) price = byDay.get(day);
+    const date = dates[day];
+    if (baseByDay.has(day)) base = baseByDay.get(day);
+    while (branchIndex < branchChanges.length && branchChanges[branchIndex][0] <= date) {
+      override = branchChanges[branchIndex][1];
+      branchIndex += 1;
+    }
+    const price = override > 0 ? override : base;
     // Keep unavailable days as gaps so the x-axis still represents time.
+    values.push(price > 0 ? price / 100 : null);
+    labels.push(date);
+  }
+  while (values.length && values[0] == null) {
+    values.shift();
+    labels.shift();
+  }
+  while (values.length && values[values.length - 1] == null) {
+    values.pop();
+    labels.pop();
+  }
+  const present = values.filter((value) => value != null).length;
+  if (!present) return null;
+  return { values, labels, present, store, branch: Boolean(branchData) };
+}
+
+/* A Woolworths branch's own series, with the same daily window and gap rules
+   as the island history. A 0 point means the product left that branch's list. */
+function branchHistorySeries(dates, points, months, store) {
+  const lastDay = dates.length - 1;
+  const cutoff = new Date(`${dates[lastDay]}T00:00:00Z`);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
+  let start = 0;
+  while (start < lastDay && new Date(`${dates[start]}T00:00:00Z`) < cutoff) start += 1;
+
+  // Carry the last change before the window into its first day.
+  let price = null;
+  let index = 0;
+  while (index < points.length && points[index][0] <= start) {
+    price = points[index][1];
+    index += 1;
+  }
+
+  const values = [];
+  const labels = [];
+  for (let day = start; day <= lastDay; day += 1) {
+    while (index < points.length && points[index][0] === day) {
+      price = points[index][1];
+      index += 1;
+    }
     values.push(price > 0 ? price / 100 : null);
     labels.push(dates[day]);
   }
@@ -1727,7 +1830,7 @@ function recordedHistoryFor(productId, storeId, months) {
   }
   const present = values.filter((value) => value != null).length;
   if (!present) return null;
-  return { values, labels, present, store };
+  return { values, labels, present, store, branch: true, woolworths: true };
 }
 
 /* ---------- GTIN barcodes ---------- */
@@ -4226,6 +4329,10 @@ function openProduct(productId) {
     ) ||
     offers.find((offer) => !offer.store.specialsOnly) ||
     null;
+  if (historyStore) ensureBranchHistory(historyStore.store);
+  const branchStatus = historyStore
+    ? BRANCH_HISTORY_CACHE.get(branchHistoryKey(historyStore.store))?.status || null
+    : null;
   const recordedHistory = historyStore
     ? recordedHistoryFor(productId, historyStore.store.id, months)
     : null;
@@ -4233,7 +4340,11 @@ function openProduct(productId) {
   const historySource = historyZone
     ? `${historyZone.name} ${historyZone.island}`
     : historyStore?.store.name || "";
-  if (historyStore && HISTORY_STATE === "idle") ensurePriceHistory();
+  // Woolworths history carries its own prices, so the island history is only
+  // needed when the chart actually falls back to a PAK'nSAVE or New World base.
+  if (historyStore && historyStore.store.chain !== "wow" && HISTORY_STATE === "idle") {
+    ensurePriceHistory();
+  }
   const catalogueSourceNote = specialsOnlySelection
     ? `${specialsOnlyChainLabel(selectedStores())} ${specialsOnlyPublish(
         selectedStores()
@@ -4371,11 +4482,15 @@ function openProduct(productId) {
             ? historyStore
               ? recordedHistory
                 ? `${recordedHistory.values.length} daily ${recordedHistory.values.length === 1 ? "check" : "checks"} · ${shortDate(recordedHistory.labels[0])}–${shortDate(recordedHistory.labels.at(-1))}`
-                : HISTORY_STATE === "loading"
+                : branchStatus === "loading"
                   ? "Loading recorded prices…"
-                  : HISTORY_STATE === "error"
+                  : branchStatus === "error"
                     ? "Recorded history unavailable"
-                    : "No recorded history"
+                    : HISTORY_STATE === "loading"
+                      ? "Loading recorded prices…"
+                      : HISTORY_STATE === "error"
+                        ? "Recorded history unavailable"
+                        : "No recorded history"
               : "Weekly special only"
             : "No price history"
         }</span>
@@ -4387,13 +4502,25 @@ function openProduct(productId) {
               ? recordedHistory.present >= 2
                 ? `${sparkline(recordedHistory.values)}
              <div class="history-labels">${historyLabels(recordedHistory).map((label) => `<span>${label}</span>`).join("")}</div>
-             <p class="dialog__note">Recorded daily from the ${escapeHtml(historySource)} shelf-price list. ${escapeHtml(historyStore.store.branch)} branch prices can differ; weekly specials are excluded.</p>`
+             <p class="dialog__note">${
+               recordedHistory.branch
+                 ? recordedHistory.woolworths
+                   ? `Recorded daily for ${escapeHtml(storeLabel(historyStore.store))} from its published branch prices; advertised sale prices are included, club and multi-buy prices are not.`
+                   : `Recorded daily for ${escapeHtml(storeLabel(historyStore.store))}. Branch price where published, ${escapeHtml(historySource)} base otherwise; weekly specials are excluded.`
+                 : branchStatus === "loading"
+                   ? `Recorded daily from the ${escapeHtml(historySource)} shelf-price list. Loading ${escapeHtml(historyStore.store.branch)} branch prices…`
+                   : `Recorded daily from the ${escapeHtml(historySource)} shelf-price list. Branch-specific history is unavailable.`
+             }</p>`
                 : `<p class="dialog__note">First recorded at ${money.format(recordedHistory.values[0])} on ${shortDate(recordedHistory.labels[0])}. The chart starts at the next daily check.</p>`
-              : HISTORY_STATE === "loading"
+              : branchStatus === "loading"
                 ? `<p class="dialog__empty">Loading recorded prices…</p>`
-                : HISTORY_STATE === "error"
+                : branchStatus === "error"
                   ? `<p class="dialog__empty">Recorded price history could not be loaded.</p>`
-                  : `<p class="dialog__empty">No recorded price history for this product yet. Daily checks start with the next refresh.</p>`
+                  : HISTORY_STATE === "loading"
+                    ? `<p class="dialog__empty">Loading recorded prices…</p>`
+                    : HISTORY_STATE === "error"
+                      ? `<p class="dialog__empty">Recorded price history could not be loaded.</p>`
+                      : `<p class="dialog__empty">No recorded price history for this product yet. Daily checks start with the next refresh.</p>`
             : `<p class="dialog__empty">${escapeHtml(specialsOnlyChainLabel(specialsOnlySelected))} ${specialsOnlyPublish(specialsOnlySelected)} weekly specials only, so there is no price history.</p>`
           : `<p class="dialog__empty">${unavailable.length ? "No price history at your selected stores." : specialsOnlySelected.length ? specialsOnlyChainLabel(specialsOnlySelected) + " " + specialsOnlyPublish(specialsOnlySelected) + " weekly specials only; there is no price history for this product." : "Pick a store to see its price history."}</p>`
       }

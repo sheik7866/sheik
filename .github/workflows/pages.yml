@@ -142,7 +142,9 @@ jobs:
         # published snapshot is dated today. The full refresh above already
         # pulled it once, so this fills in the rest of the morning.
         if: github.ref == 'refs/heads/main' && needs.gate.outputs.wow == 'true' && needs.gate.outputs.refresh != 'true'
-        run: npm run grocer:refresh
+        run: |
+          npm run grocer:refresh
+          npm run history:woolworths
       - name: Verify every store was refreshed
         if: github.ref == 'refs/heads/main' && needs.gate.outputs.refresh == 'true'
         run: |
@@ -271,8 +273,10 @@ jobs:
           # shipped assets are listed here as well as the referenced ones below.
           for required in app.html app.css app.js scanner.js styles.css \
                           index.html demo-sku-map.js .nojekyll data \
-                          data/catalogue.js data/price-history.js data/store-prices \
-                          data/woolworths-prices vendor/zxing.min.js; do
+                          data/catalogue.js data/price-history.js \
+                          data/price-history-branches data/store-prices \
+                          data/price-history-woolworths data/woolworths-prices \
+                          vendor/zxing.min.js; do
             if [ ! -e "_site/$required" ]; then
               echo "::error::_site is missing $required; add it to the staging step."
               exit 1

@@ -207,6 +207,11 @@ function main() {
   });
   run("scripts/build-store-price-data.mjs", { SOURCE_DIR: storePullDir });
 
+  // Branch overrides are only part of a branch's price; the zone history
+  // supplies the base list. Append today's overrides after the branch files
+  // have been rebuilt so the two histories share a date.
+  run("scripts/build-branch-history.mjs", {});
+
   // Four Square has no shelf-price list; keep its four demo branches' weekly
   // specials current after the catalogue has been rebuilt.
   run("scripts/pull-foursquare-specials.mjs", {});
@@ -217,6 +222,10 @@ function main() {
   let woolworthsRefreshed = true;
   try {
     run("scripts/pull-grocer-prices.mjs", {});
+    // A Woolworths branch file is the branch's whole price list, so record
+    // today's snapshot as its history point. A rerun on a recorded date is a
+    // no-op.
+    run("scripts/build-woolworths-history.mjs", {});
   } catch (error) {
     woolworthsRefreshed = false;
     console.warn(`[refresh] Woolworths prices not refreshed: ${error.message}`);
