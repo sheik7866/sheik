@@ -3982,11 +3982,11 @@ button.grocer-item__price:disabled {
   }
 }
 
-/* Short landscape viewports are wider than the phone breakpoint, so the
-   tab bar used to disappear while the list stayed below the whole product
-   grid. Give them the same single-panel tabs as a phone; taller tablets and
-   desktop keep their multi-column layout. */
-@media (max-width: 760px), (max-height: 520px) and (max-width: 1140px) {
+/* Below 1140px the two-column layout put the shopping list after the whole
+   product grid, where it was effectively unreachable on tablets and in
+   landscape. Use the single-panel tab layout for that entire range; only the
+   three-column desktop layout above 1140px keeps every panel side by side. */
+@media (max-width: 1140px) {
   .app-layout {
     grid-template-columns: 1fr;
   }
