@@ -78,6 +78,24 @@ jobs:
           if [ "$wow_source" != "$today" ]; then
             wow=true
           fi
+          # A push made with this workflow's own token is the price commit the
+          # previous run just made, and that run has already staged and
+          # deployed that same tree: it commits before its own deploy job, and
+          # the pages group queues this run behind it. Building it again would
+          # republish identical files and spend a full Playwright smoke test on
+          # them, so a bot push that touched only data/ is skipped here. A push
+          # that changed any other path is new site content and still deploys.
+          #
+          # The file list comes from the push payload because actions/checkout
+          # fetches a single commit, leaving no parent here to diff against.
+          bot_data=false
+          if [ "$event" = "push" ] && [ "$GITHUB_ACTOR" = "github-actions[bot]" ]; then
+            changed=$(jq -r '[.commits[]? | .added[]?, .modified[]?, .removed[]?] | unique | .[]' \
+              "$GITHUB_EVENT_PATH" 2>/dev/null || true)
+            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qv '^data/'; then
+              bot_data=true
+            fi
+          fi
           run=true
           refresh=false
           if [ "$event" = "schedule" ] || [ "$event" = "workflow_dispatch" ]; then
@@ -97,14 +115,29 @@ jobs:
             # missing, must pull every store, not just redeploy.
             refresh=true
           fi
+          # The bot's data-only commit needs no build unless main is also
+          # missing today's prices -- a barcode-only commit, or a commit left
+          # over from a failed day. That refresh is real work, and the push
+          # path below still deploys whatever it writes.
+          if [ "$bot_data" = "true" ] && [ "$refresh" != "true" ]; then
+            run=false
+          fi
           {
             echo "run=$run"
             echo "refresh=$refresh"
             echo "wow=$wow"
           } >> "$GITHUB_OUTPUT"
           echo "Event $event, attempt $attempt, Auckland hour $hour, prices dated $fetched, Woolworths source $wow_source."
-          if [ "$refresh" = "true" ]; then
+          if [ "$run" != "true" ]; then
+            if [ "$bot_data" = "true" ]; then
+              echo "The bot's data-only commit is already deployed by the run that made it; skipping the build."
+            else
+              echo "Prices are current; no refresh needed."
+            fi
+          elif [ "$refresh" = "true" ]; then
             echo "Refreshing all stores for $today."
+          elif [ "$event" = "push" ]; then
+            echo "Deploying the pushed commit."
           elif [ "$wow" = "true" ]; then
             echo "Foodstuffs prices are current; retrying the Woolworths snapshot for $today."
           else
@@ -116,8 +149,20 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    outputs:
+      # Whether this run has anything the last deploy does not already have.
+      # The deploy job reads it and smoke follows the deploy, so a run that
+      # refreshed nothing ends after the commit attempt instead of
+      # republishing and re-testing the same site.
+      deploy: ${{ steps.site.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7
+      - name: Record the commit this run started from
+        id: base
+        # The site decision below asks what this run changed, and that question
+        # is relative to the commit checked out here, before the refresh and
+        # before the commit step pushes anything.
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -282,9 +327,31 @@ jobs:
           done
           echo "::error::Could not push the refreshed prices after 5 attempts."
           exit 1
+      - name: Decide whether this run changed the site
+        id: site
+        # A scheduled run starts from the commit that is already published, so
+        # only data written here gives it something new to deploy. Before
+        # Grocer republishes around 05:00 the Woolworths retries write
+        # byte-identical files and the commit step above commits nothing;
+        # staging, deploying and smoke-testing that tree again would publish
+        # the same site and spend a full browser test on it. A push is new
+        # content by definition -- the bot's own data commit was already turned
+        # away at the gate -- and a dispatch of another branch is the one
+        # remaining way to publish a tree whose data this run did not change,
+        # so both still deploy.
+        run: |
+          deploy=false
+          if [ "${{ github.event_name }}" = "push" ] \
+            || [ "${{ github.ref }}" != "refs/heads/main" ] \
+            || ! git diff --quiet "${{ steps.base.outputs.sha }}" -- data/; then
+            deploy=true
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "This run has new site content to deploy: $deploy."
       - name: Stage the published site
         # Publish only what the browser loads. Test suites, pipeline scripts and
         # package metadata stay in the repository, not on the web.
+        if: steps.site.outputs.deploy == 'true'
         run: |
           rm -rf _site
           mkdir -p _site
@@ -303,6 +370,7 @@ jobs:
           sed -i -E "s/(window\.TROLLEYBIRD_BUILD = )\"[^\"]*\"/\1\"${build}\"/" _site/app.js
           echo "Staged $(find _site -type f | wc -l) files, $(du -sh _site | cut -f1), stamped ${build}."
       - name: Verify the staged site
+        if: steps.site.outputs.deploy == 'true'
         # A new asset missing from the copy above, or a dev file that slips in,
         # fails here instead of publishing a broken or bloated site.
         run: |
@@ -347,16 +415,19 @@ jobs:
           done < <(grep -ohE '(src|href)="[^"]+"' app.html index.html | sed -E 's/^(src|href)="//; s/"$//')
           exit "$missing"
       - name: Configure Pages
+        if: steps.site.outputs.deploy == 'true'
         uses: actions/configure-pages@v6
         with:
           enablement: true
       - name: Upload site
+        if: steps.site.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
@@ -369,6 +440,8 @@ jobs:
         uses: actions/deploy-pages@v5
 
   smoke:
+    # A deploy is the only thing to smoke. When the build found no new site
+    # content, deploy is skipped and this job is skipped with it.
     needs: deploy
     runs-on: ubuntu-latest
     steps:
