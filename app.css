@@ -156,6 +156,15 @@
   min-height: 100vh;
 }
 
+/* Keep every dialog inside a short landscape viewport, not only the phone-width
+   bottom sheets. Inner scrollers still take over where they exist. */
+dialog {
+  max-height: calc(100vh - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .app-bar {
   position: sticky;
   top: 0;
@@ -676,7 +685,7 @@
   flex: none;
   padding: 0.12rem 0.38rem;
   border-radius: 999px;
-  font-size: 0.54rem;
+  font-size: 0.65rem;
   font-weight: 700;
   line-height: 1.35;
   white-space: nowrap;
@@ -780,7 +789,7 @@
   flex: none;
   padding: 0.14rem 0.42rem;
   border-radius: 999px;
-  font-size: 0.58rem;
+  font-size: 0.65rem;
   font-weight: 700;
   line-height: 1.35;
   white-space: nowrap;
@@ -1995,7 +2004,7 @@ button.grocer-item__price:disabled {
 .plan__title {
   margin: 0;
   font-family: var(--font-body);
-  font-size: 0.58rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -4097,7 +4106,7 @@ button.grocer-item__price:disabled {
     border-radius: 999px;
     background: var(--leaf);
     color: #fff;
-    font-size: 0.6rem;
+    font-size: 0.66rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.45;
@@ -4890,15 +4899,61 @@ button.grocer-item__price:disabled {
   max-width: 100%;
 }
 
-@media (max-width: 760px) {
-  /* The Shop hero is the mobile page header; the marketing intro stays on
-     wider screens where there is room for both. */
+/* Phones in landscape are wider than the phone breakpoint but far too short
+   for the full marketing intro. Keep the heading and the disclosure, drop the
+   lede, and keep the hero below the page h1. */
+@media (max-height: 520px) and (min-width: 761px) {
+  .app-main {
+    padding-top: 0.6rem;
+  }
+
   .app-intro {
+    margin-bottom: 0.45rem;
+  }
+
+  .app-intro .eyebrow,
+  .app-intro__lede {
     display: none;
   }
 
+  .app-intro h1 {
+    font-size: 1.6rem;
+  }
+
+  .app-intro__about {
+    margin-top: 0.3rem;
+  }
+
   .shop-hero__title {
-    font-size: clamp(1.7rem, 7.3vw, 2.2rem);
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 760px) {
+  /* The Shop hero replaces the marketing lede and eyebrow, but the page
+     heading and the demo-data disclosure stay: the intro is the only place
+     either of them exists. */
+  .app-intro {
+    margin-bottom: 0.55rem;
+  }
+
+  .app-intro .eyebrow,
+  .app-intro__lede {
+    display: none;
+  }
+
+  .app-intro h1 {
+    font-size: clamp(1.4rem, 6.2vw, 1.75rem);
+  }
+
+  .app-intro__about {
+    margin-top: 0.4rem;
+  }
+
+  /* Stays below the page h1: the intro heading is visible on phones now, so
+     the greeting must not outrank it. */
+  .shop-hero__title {
+    font-size: clamp(1.25rem, 5.4vw, 1.6rem);
   }
 
   .shop-products__head .sort-control__label {

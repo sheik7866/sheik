@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="styles.css" />
   <!-- Keep this version in step with the build marker so a cached bundle cannot
        outlive a deployment. -->
-  <link rel="stylesheet" href="app.css?v=stock-vs-unpriced-2026-11-27" />
+  <link rel="stylesheet" href="app.css?v=ui-a11y-r2-2026-12-08" />
   <script src="data/paknsave-import.js" defer></script>
   <script src="data/newworld-import.js" defer></script>
   <script src="data/catalogue.js" defer></script>
@@ -70,7 +70,7 @@
 
   <p class="stale-banner" id="stale-banner" role="status" hidden></p>
 
-  <main id="main" class="app-main">
+  <main id="main" class="app-main" tabindex="-1">
     <div class="app-intro">
       <div>
         <p class="eyebrow"><span class="eyebrow__dot"></span>Working demo</p>
@@ -132,6 +132,8 @@
       </button>
     </nav>
 
+    <p class="sr-only" id="tab-announcer" role="status" aria-live="polite"></p>
+
     <div class="app-layout">
       <section class="panel panel--stores" id="panel-stores" data-tab-panel="stores" aria-labelledby="stores-heading">
         <div class="panel__head">
@@ -146,7 +148,8 @@
           </svg>
           <input id="store-search" type="search" placeholder="Find a branch…" autocomplete="off" aria-label="Search PAK'nSAVE, New World, Four Square and Woolworths branches" aria-controls="store-results" />
         </div>
-        <ul class="store-results" id="store-results" aria-live="polite" hidden></ul>
+        <p class="sr-only" id="store-results-status" role="status" aria-live="polite"></p>
+        <ul class="store-results" id="store-results" hidden></ul>
         <ul class="store-list" id="store-list"></ul>
         <button class="store-add" type="button" id="store-add">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -158,7 +161,7 @@
         <p class="panel__foot" id="store-foot"></p>
       </section>
 
-      <section class="panel panel--catalog" id="panel-catalog" data-tab-panel="catalog" aria-labelledby="catalog-heading">
+      <section class="panel panel--catalog is-active" id="panel-catalog" data-tab-panel="catalog" aria-labelledby="catalog-heading">
         <div class="shop-hero">
           <div class="shop-hero__top">
             <div class="shop-hero__intro">
@@ -418,7 +421,7 @@
     <button class="toast__action" type="button" id="toast-action" hidden>Undo</button>
   </div>
 
-  <script src="app.js?v=stock-vs-unpriced-2026-11-27" defer></script>
+  <script src="app.js?v=ui-a11y-2026-12-08" defer></script>
   <script src="scanner.js" defer></script>
 </body>
 </html>

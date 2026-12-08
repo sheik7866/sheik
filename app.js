@@ -5,7 +5,7 @@
 
 /* The live smoke test waits for this marker so a just-deployed page cannot
    pass (or fail) against a cached copy of the previous app bundle. */
-window.TROLLEYBIRD_BUILD = "stock-vs-unpriced-2026-11-27";
+window.TROLLEYBIRD_BUILD = "ui-a11y-2026-12-08";
 
 /* Every PAK'nSAVE and New World branch, from the stores' public locators
    (scripts/pull-stores.mjs). Branches fall back to their banner's North or
@@ -671,6 +671,7 @@ const el = {
   storeFoot: document.getElementById("store-foot"),
   storeSearch: document.getElementById("store-search"),
   storeResults: document.getElementById("store-results"),
+  storeResultsStatus: document.getElementById("store-results-status"),
   search: document.getElementById("search"),
   shopDate: document.getElementById("shop-date"),
   shopCart: document.getElementById("shop-cart"),
@@ -738,6 +739,7 @@ const el = {
   clubToggle: document.getElementById("club-toggle"),
   tabButtons: [...document.querySelectorAll("[data-tab]")],
   tabPanels: [...document.querySelectorAll("[data-tab-panel]")],
+  tabAnnouncer: document.getElementById("tab-announcer"),
   tabStoreCount: document.getElementById("tab-store-count"),
   tabListCount: document.getElementById("tab-list-count"),
   dialog: document.getElementById("product-dialog"),
@@ -2353,27 +2355,38 @@ function storeSearchMatches(query) {
   });
 }
 
+function announceStoreResults(text) {
+  if (el.storeResultsStatus) el.storeResultsStatus.textContent = text;
+}
+
 function renderStoreResults() {
   const query = (el.storeSearch.value || "").trim();
   if (!query) {
     el.storeResults.hidden = true;
     el.storeResults.innerHTML = "";
+    announceStoreResults("");
     return;
   }
 
   el.storeResults.hidden = false;
   if (query.length < 2) {
     el.storeResults.innerHTML = `<li class="store-results__note">Type at least two characters.</li>`;
+    announceStoreResults("Type at least two characters to search branches.");
     return;
   }
 
   const matches = storeSearchMatches(query);
   if (!matches.length) {
     el.storeResults.innerHTML = `<li class="store-results__note">No branches match “${escapeHtml(query)}”. Try a suburb or region.</li>`;
+    announceStoreResults(`No branches match “${query}”.`);
     return;
   }
 
   const shown = matches.slice(0, 12);
+  announceStoreResults(
+    `${matches.length} branch${matches.length === 1 ? "" : "es"} match “${query}”` +
+      `${matches.length > shown.length ? `, showing the first ${shown.length}` : ""}.`
+  );
   el.storeResults.innerHTML =
     shown
       .map((store) => {
@@ -2491,6 +2504,10 @@ function setTab(tab, { persist = false } = {}) {
   if (persist) {
     state.tab = tab;
     saveState();
+    if (el.tabAnnouncer) {
+      const label = tab === "stores" ? "Stores" : tab === "list" ? "My List" : "Shop";
+      el.tabAnnouncer.textContent = `${label} section shown.`;
+    }
   }
 }
 
