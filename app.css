@@ -3982,7 +3982,11 @@ button.grocer-item__price:disabled {
   }
 }
 
-@media (max-width: 760px) {
+/* Short landscape viewports are wider than the phone breakpoint, so the
+   tab bar used to disappear while the list stayed below the whole product
+   grid. Give them the same single-panel tabs as a phone; taller tablets and
+   desktop keep their multi-column layout. */
+@media (max-width: 760px), (max-height: 520px) and (max-width: 1140px) {
   .app-layout {
     grid-template-columns: 1fr;
   }

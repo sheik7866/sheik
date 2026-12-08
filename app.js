@@ -5,7 +5,7 @@
 
 /* The live smoke test waits for this marker so a just-deployed page cannot
    pass (or fail) against a cached copy of the previous app bundle. */
-window.TROLLEYBIRD_BUILD = "ui-a11y-2026-12-08";
+window.TROLLEYBIRD_BUILD = "short-landscape-r3-2026-12-08";
 
 /* Every PAK'nSAVE and New World branch, from the stores' public locators
    (scripts/pull-stores.mjs). Branches fall back to their banner's North or
@@ -2507,6 +2507,16 @@ function setTab(tab, { persist = false } = {}) {
     if (el.tabAnnouncer) {
       const label = tab === "stores" ? "Stores" : tab === "list" ? "My List" : "Shop";
       el.tabAnnouncer.textContent = `${label} section shown.`;
+    }
+    // The single-panel layout swaps a long product grid for a much shorter
+    // section. A deep scroll position would otherwise carry over and open the
+    // new section part-way down, with its heading above the viewport.
+    if (
+      window.matchMedia(
+        "(max-width: 760px), (max-height: 520px) and (max-width: 1140px)"
+      ).matches
+    ) {
+      window.scrollTo(0, 0);
     }
   }
 }
