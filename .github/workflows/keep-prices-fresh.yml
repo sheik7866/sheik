@@ -17,6 +17,11 @@ name: Keep prices fresh
 # workflow when they disagree. workflow_dispatch is the one event GITHUB_TOKEN
 # is allowed to start another workflow with, so the repository can heal a dead
 # outside clock without another token, secret or service.
+#
+# It also opens an issue when today's prices are still missing after the
+# morning window, and closes it once they are back, so a pipeline that has
+# stopped working cannot do so silently. A failed deploy opens an issue of its
+# own from the deploy workflow.
 on:
   schedule:
     # Every fifteen minutes, around the clock. Staleness is a fact about the
@@ -40,6 +45,8 @@ permissions:
   contents: read
   # Required to dispatch the deploy workflow with gh.
   actions: write
+  # Required to open and close the stale-price alert issue.
+  issues: write
 
 concurrency:
   group: keep-prices-fresh
@@ -139,4 +146,48 @@ jobs:
           echo "Previous keeper run: $previous, ${minutes} minutes ago."
           if [ "$minutes" -gt 90 ]; then
             echo "::warning::GitHub scheduled this cron every fifteen minutes, but the previous run was ${minutes} minutes ago. The daily refresh is arriving late or not at all, so a day of stale prices needs a push to heal it."
+          fi
+
+      - name: Raise or clear the stale-price issue
+        # The dispatch above treats yesterday's date as stale from midnight,
+        # because that is what asks for a refresh, but yesterday's prices are the
+        # normal state until Foodstuffs publishes after midnight and Grocer
+        # republishes Woolworths around 05:00 NZ. Alerting on that would open an
+        # issue every night and teach everyone to ignore it, so this waits for
+        # the morning window to pass, or for the data to be two days old, and
+        # closes the issue again as soon as today's prices are committed.
+        #
+        # It runs even when the dispatch above failed: a keeper that cannot
+        # start a refresh is exactly when the alert matters.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fetched=$(jq -r '.fetchedAt // ""' data/store-prices/index.json 2>/dev/null || true)
+          wow=$(jq -r '.sourceDate // ""' data/woolworths-prices/index.json 2>/dev/null || true)
+          today=$(TZ=Pacific/Auckland date +%F)
+          hour=$(TZ=Pacific/Auckland date +%-H)
+          yesterday=$(TZ=Pacific/Auckland date -d yesterday +%F)
+          reason=""
+          if [ -z "$fetched" ]; then
+            reason="The committed store-price index is missing or unreadable."
+          elif [[ "$fetched" < "$yesterday" ]] || [[ "$wow" < "$yesterday" ]]; then
+            reason="The newest prices are more than a day old."
+          elif [ "$fetched" != "$today" ] && [ "$hour" -ge 9 ]; then
+            reason="Today's store prices never arrived, and the morning window has passed."
+          fi
+          if [ -n "$reason" ]; then
+            body=$(printf '%s\n' \
+              "$reason" \
+              "" \
+              "- Auckland now: $today ${hour}:00" \
+              "- Store prices dated: ${fetched:-none}" \
+              "- Woolworths source dated: ${wow:-none}" \
+              "- Keeper run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+              "" \
+              "This keeper dispatches the deploy workflow every fifteen minutes. The issue closes itself once today's prices are committed.")
+            bash scripts/alert-issue.sh raise "Trolleybird: prices are stale" "$body"
+          else
+            bash scripts/alert-issue.sh resolve "Trolleybird: prices are stale" \
+              "Prices dated $today are published again (run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
           fi

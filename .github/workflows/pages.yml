@@ -449,3 +449,48 @@ jobs:
             smoke-failure.png
             smoke-failure.txt
           if-no-files-found: ignore
+
+  alert:
+    # A red run is easy to miss: the site keeps serving the last good deploy and
+    # nothing else says so. This job turns a failure into an issue in the
+    # repository and closes it again after the next green run. It is skipped
+    # when the gate decided there was nothing to do, so a no-op tick costs no
+    # job at all.
+    needs: [build, deploy, smoke]
+    if: always() && needs.build.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open or update the failure issue
+        if: contains(needs.*.result, 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(printf '%s' "$NEEDS" \
+            | jq -r 'to_entries[] | select(.value.result == "failure") | .key' \
+            | paste -sd, -)
+          fetched=$(jq -r '.fetchedAt // "unknown"' data/store-prices/index.json 2>/dev/null || echo unknown)
+          wow=$(jq -r '.sourceDate // "unknown"' data/woolworths-prices/index.json 2>/dev/null || echo unknown)
+          body=$(printf '%s\n' \
+            "The Pages workflow failed, so the site is still serving the last good deploy." \
+            "" \
+            "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            "- Failed jobs: ${failed:-unknown}" \
+            "- Event: ${GITHUB_EVENT_NAME}, attempt ${GITHUB_RUN_ATTEMPT}" \
+            "- Auckland today: $(TZ=Pacific/Auckland date +%F)" \
+            "- Store prices dated: $fetched" \
+            "- Woolworths source dated: $wow" \
+            "" \
+            "Every failed run updates this issue, and the next successful run closes it.")
+          bash scripts/alert-issue.sh raise "Trolleybird: Pages workflow failed" "$body"
+      - name: Close the failure issue after a green run
+        if: needs.build.result == 'success' && needs.deploy.result == 'success' && needs.smoke.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/alert-issue.sh resolve "Trolleybird: Pages workflow failed" \
+            "A later run built, deployed and passed the smoke test, with store prices dated $(jq -r '.fetchedAt // "unknown"' data/store-prices/index.json)."
