@@ -14,6 +14,7 @@ and status instead.
 |---|---|---|---|---|---|---|---|
 | 2026-12-09 | Full repository audit, first mission | A — six separate runs | Chief Architect (consolidation); Code, UI/UX, Price, QA, DevOps, Security each ran separately | Audit accepted; no code change | 60 findings, 15 High | `docs/audit/*`, `docs/ai-team/*` | Not required (no code changed) |
 | 2026-12-09 | Adopt global multi-agent protocol | A — six separate runs | Chief Architect (plan, consolidation); Code, UI/UX, Price, QA, DevOps, Security each ran separately and returned an assessment | Protocol adopted; README loop replaced; charters updated | 9 protocol corrections (below) | `docs/ai-team/*`, `docs/audit/README.md` | Approved; committed in `6b00b62` |
+| 2026-12-09 | Mission 2: R-1, R-2, R-3, PRICE-03, contract proof, refresh attempt | C — six separate cross-review runs; implementation one pass | Chief Architect (implementation, evidence, report); Code, UI/UX, Price, QA, DevOps, Security reviewed the diff separately and returned objections or no objection | Five fixes shipped on a branch, each with a test seen failing first; array contract proven through the builder; refresh blocked by a Cloudflare challenge; browser run blocked by missing system libraries | Code: pooled lines had no unit rate — fixed in `df255e9`. UI: repeated offer copy — shortened. Others: no objection | `77fccda`, `57e2b8d`, `df255e9`, `ab763a3`, report and browser suite | **Merge, push and deploy withheld; awaiting separate approval** |
 | 2026-12-09 | Week 1: pricing and data-integrity fixes | A — six separate runs, twice | Chief Architect (plan, implementation, consolidation); Code, UI/UX, Price, QA, DevOps, Security each reviewed the plan, then the finished diff | 5 of 7 week-1 items shipped on a branch; PRICE-01 data contract changed with the smoke test in the same change | Blocking: smoke test still read flat tuples; fixed. Non-blocking copy and test gaps fixed | 12 files in `80670ed`; log in the follow-up commit | **Approved by the user; committed in `80670ed`. Merge, push and deploy withheld.** |
 
 ## Significant decisions
@@ -164,6 +165,35 @@ and status instead.
 - **Reviewer:** the user (approval), Chief Architect (commit and verification).
 - **Evidence:** `git log -1 --format=%H` = `80670ed…`; working tree clean after the follow-up log
   commit; `npm test` 40/40.
+
+### D-013 — Mission 2 fixes: retry, dedupe, deal units, pooled selection (9 December 2026)
+
+- **Decision:** fix the four confirmed defects on `mission-02/fixes`, each with a regression test
+  that was watched failing on the old `app.js`.
+- **Changes:** a visibility handler that retries a failed branch fetch after the 60 s cooldown
+  (`app.js`); `pushProductOnce` so a group counts one SKU once (`scripts/deal-utils.mjs`, used by
+  `scripts/smoke-live.mjs`); deal-derived unit rates in the dialog and list rows, labelled apart
+  from the shelf rate; grouping on the cheapest shared offer with a guard that skips a pool that
+  costs more than per-line pricing; a pooled line now carries its charged average.
+- **Alternatives:** add a timer for the retry (rejected: a tab in the background would poll); add a
+  dialog-level deal block instead of per-row values (rejected: hides the difference between stores).
+- **Reversible?** Yes, revert `77fccda`, `57e2b8d` and `df255e9`; no data file changed.
+- **Reviewer:** six separate cross-reviews; Code raised the pooled-unit objection, fixed before
+  this entry.
+- **Evidence:** `npm test` 57/57; before-fix runs gave 4/16 and 2/7 red; builder fixture kept 406
+  tuples in 203 branch files with 0 malformed.
+
+### D-014 — The real refresh is blocked at the source, not in the pipeline (9 December 2026)
+
+- **Decision:** record the attempt as blocked and do not alter the pull script to work around it.
+- **What happened:** `scripts/pull-foodstuffs.mjs` with `OUT` under `/tmp` exited 1 with
+  `Error: Guest token 403` and an HTML "Just a moment..." challenge from Cloudflare.
+- **Why no workaround:** bypassing a bot challenge is out of scope and would be a security and
+  terms-of-service risk. A rerun needs a network path the source accepts, or CI.
+- **Reversible?** Nothing changed; `data/` is untouched and the temp directory was deleted.
+- **Reviewer:** DevOps and Security cross-review.
+- **Evidence:** exit 1, no output file, `git status --short data/` empty, message redacted of any
+  long value.
 
 ## Cross-review record (step 6)
 
