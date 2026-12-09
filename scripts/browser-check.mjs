@@ -207,7 +207,12 @@ try {
     await boot(page);
     record("startup: catalogue renders", (await page.locator("#product-grid li.product").count()) >= 50);
     record("startup: splash removed", (await page.locator("#splash").count()) === 0);
-    record("startup: two branches priced", /2 stores|Pak'nSave/.test(await text(await page.locator("#store-list").innerText())));
+    const storeText = text(await page.locator("#store-list").innerText());
+    record(
+      "startup: two branches priced",
+      storeText.includes(BRANCH_A.branch) && storeText.includes(BRANCH_B.branch),
+      storeText.slice(0, 70)
+    );
     const pill = text(await page.locator("#price-freshness-date").innerText());
     record("startup: pill shows the oldest branch date", /8 Dec/.test(pill), pill);
     record("startup: stale banner is visible", await page.locator("#stale-banner").isVisible());
@@ -264,6 +269,10 @@ try {
     // the app again.
     const receiver = sharedPayload([["milk-2l", 1], ["eggs-12", 2]]);
     const receiverPage = await context.newPage();
+    receiverPage.on("pageerror", (error) => errors.push(`pageerror: ${String(error).split("\n")[0]}`));
+    receiverPage.on("console", (message) => {
+      if (message.type() === "error") errors.push(`console: ${message.text().slice(0, 160)}`);
+    });
     await receiverPage.goto(`${BASE}#list=${receiver}`, { waitUntil: "domcontentloaded" });
     await receiverPage.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 20000 });
     await receiverPage.waitForFunction(

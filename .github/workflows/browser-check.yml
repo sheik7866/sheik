@@ -11,6 +11,9 @@ on:
       - "app.css"
       - "data/**"
       - "scripts/browser-check.mjs"
+      - "scripts/verify-price-data.mjs"
+      - "package.json"
+      - "package-lock.json"
       - "test/**"
       - ".github/workflows/browser-check.yml"
 
@@ -43,7 +46,7 @@ jobs:
 
       - name: Start local server
         run: |
-          python3 -m http.server 4173 --bind 127.0.0.1 &
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
           for i in $(seq 1 20); do
             if curl -fsS -o /dev/null http://127.0.0.1:4173/app.html; then exit 0; fi
             sleep 1
