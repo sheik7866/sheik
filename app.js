@@ -868,6 +868,18 @@ function shortDate(iso) {
   }).format(date);
 }
 
+/* The Auckland calendar day of a check, not the UTC day. A check at 16:43 UTC
+   happened on the next morning in Auckland, and the freshness label must say
+   so. A string that is already a day is returned unchanged. */
+function aucklandDay(iso) {
+  const text = String(iso || "");
+  if (!text) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(date);
+}
+
 function loadState() {
   const fresh = () => ({
     ...defaults,
@@ -1557,9 +1569,8 @@ function importDateLabel(imp = IMPORTS[0]) {
 function priceCheckLabel() {
   const iso =
     [
-      ...priceDataDates().map((day) => `${day}T00:00:00Z`),
+      ...priceCheckInstants(),
       ...IMPORTS.map((imp) => imp.checkedAt),
-      CATALOGUE?.checkedAt,
       ...[...STORE_PRICE_CACHE.values()]
         .filter((entry) => entry.status === "ready")
         .map((entry) => entry.checkedAt),
@@ -1569,14 +1580,13 @@ function priceCheckLabel() {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
+  const timed = iso.includes("T");
   return new Intl.DateTimeFormat("en-NZ", {
     day: "numeric",
     month: "short",
     year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
+    ...(timed ? { hour: "numeric", minute: "2-digit", timeZoneName: "short" } : {}),
     timeZone: "Pacific/Auckland",
-    timeZoneName: "short",
   }).format(date);
 }
 
@@ -5625,8 +5635,8 @@ function renderCoverageLine() {
    Foodstuffs. */
 function priceDataDates(stores = selectedStores()) {
   const dates = [];
-  const catalogueDay = String(CATALOGUE?.fetchedAt || IMPORTS[0]?.fetchedAt || "").slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(catalogueDay)) dates.push(catalogueDay);
+  const catalogueDay = aucklandDay(CATALOGUE?.fetchedAt || IMPORTS[0]?.fetchedAt);
+  if (catalogueDay) dates.push(catalogueDay);
   for (const store of stores) {
     if (!store) continue;
     // A base branch publishes no branch file; its prices are the catalogue's.
@@ -5634,10 +5644,27 @@ function priceDataDates(stores = selectedStores()) {
     const entry = STORE_PRICE_CACHE.get(store.storeId);
     let iso = entry?.status === "ready" ? entry.checkedAt : "";
     if (!iso && (store.specialsOnly || store.chain === "wow")) iso = store.checkedAt;
-    const day = String(iso || "").slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) dates.push(day);
+    const day = aucklandDay(iso);
+    if (day) dates.push(day);
   }
   return dates;
+}
+
+/* The real check times behind the dates above, for the info line. A date alone
+   is not a time: turning it into midnight UTC is what printed a fake 1:00 PM
+   for the 8 December Woolworths check. */
+function priceCheckInstants(stores = selectedStores()) {
+  const instants = [];
+  if (CATALOGUE?.checkedAt) instants.push(CATALOGUE.checkedAt);
+  for (const store of stores) {
+    if (!store) continue;
+    if (BASE_STORE_IDS.has(store.storeId)) continue;
+    const entry = STORE_PRICE_CACHE.get(store.storeId);
+    let iso = entry?.status === "ready" ? entry.checkedAt : "";
+    if (!iso && (store.specialsOnly || store.chain === "wow")) iso = store.checkedAt;
+    if (iso) instants.push(iso);
+  }
+  return instants;
 }
 
 function priceRefreshDate() {
