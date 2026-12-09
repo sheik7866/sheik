@@ -7,7 +7,7 @@ Date: 9 December 2026. Branch: `mission-03/browser-qa`. Not merged, pushed or de
 `npm run browser:check` against `python3 -m http.server 4173 --bind 127.0.0.1`, with a seeded
 `grocer-demo-v1` state and every branch price file served from a fixed fixture.
 
-- **Result: 60 checks, 60 pass, 0 fail, 39–41 s** (run three times; the last run after the copy fix).
+- **Result: 63 checks, 63 pass, 0 fail, 45 s** (latest run, after the toast fix and the 375 px overflow fix).
 - Browser: Chromium 159.0.8154.6 (Playwright 1.65.1), headless.
 - Console: zero page errors and zero console errors on the startup path. Failed branch requests are
   counted as a finding, not a crash (see the price report).

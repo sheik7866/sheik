@@ -16,7 +16,7 @@ pushed or deployed.
 | Basket + list after add | 1 row, total shown | 1 row, total shown | 1 row, total shown |
 | Search input font size | 16 px | 16 px | 16 px |
 
-24 mobile checks, 24 pass.
+27 mobile checks, 27 pass (9 per width; the toast-overlap check is new).
 
 ## Defect found and fixed
 
@@ -34,11 +34,18 @@ The screenshots show the 8 Dec "1 day old" pill, the stale banner, the product d
 width, and the list with totals. Product thumbnails show a broken-image mark because the test
 serves a 1×1 placeholder for the image CDN; this is a fixture artefact.
 
-## Observation, not fixed
+## Toast over the totals — fixed
 
-The transient toast ("Anchor Blue Milk added to your list") sits over the saving line in the totals
-card at 390 px. It does not cover the tab bar and it disappears on its own, so it is recorded as a
-minor overlap, not a blocking defect.
+On a phone the transient toast ("Anchor Blue Milk added to your list") sat over the saving line in
+the totals card, because both used the bottom of the screen. The toast now docks under the app bar
+at 520 px and narrower, so it never covers the totals or the tab bar. The mobile checks measure the
+toast rectangle against `#totals` and `.app-tabs` while the toast is shown, and report no overlap at
+390×844, 375×812 and 430×932. While the toast shows it covers the stale-price banner for about
+2.4 s; the date and age stay visible in the app-bar pill, so no price warning is lost.
+
+The same run found a 3 px horizontal overflow at 375×812. The brand, freshness pill and Pro switch
+share one row, and the row was 3 px too wide. The app bar now uses a 0.35 rem gap and a smaller
+freshness pill padding at 430 px and narrower. Overflow is 0 px at all three widths.
 
 ## Not tested
 

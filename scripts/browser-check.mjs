@@ -410,8 +410,22 @@ try {
       files: { [A_ID]: priceFile(A_ID, { deals: { "milk-2l": [MULTI] } }), [B_ID]: priceFile(B_ID) },
     });
     await boot(phone.page);
-    const overflow = await phone.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    record(`mobile ${viewport.label}: no horizontal overflow`, overflow <= 1, `${overflow}px`);
+    const overflow = await phone.page.evaluate(() => {
+      const width = window.innerWidth;
+      const wide = [...document.querySelectorAll("*")]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.right > width + 1 || r.left < -1;
+        })
+        .slice(0, 3)
+        .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${String(el.className || "").trim().split(/\s+/).join(".")}`);
+      return { amount: document.documentElement.scrollWidth - width, wide };
+    });
+    record(
+      `mobile ${viewport.label}: no horizontal overflow`,
+      overflow.amount <= 1,
+      `${overflow.amount}px${overflow.wide.length ? ` — ${overflow.wide.join(", ")}` : ""}`
+    );
     record(`mobile ${viewport.label}: tab bar visible`, await phone.page.locator(".app-tabs").isVisible());
 
     for (const tab of ["list", "stores", "catalog"]) {
@@ -446,6 +460,22 @@ try {
     const rows = await phone.page.locator("#list-items .list-item").count();
     const basketTotal = await totals(phone.page);
     record(`mobile ${viewport.label}: basket and list work`, rows >= 1 && basketTotal.includes("$"), `${rows} rows, ${basketTotal.slice(0, 40)}`);
+    const toastFit = await phone.page.evaluate(() => {
+      const toast = document.getElementById("toast");
+      if (!toast.classList.contains("is-on")) return { on: false };
+      const t = toast.getBoundingClientRect();
+      const overlaps = (r) => !(t.right <= r.left || t.left >= r.right || t.bottom <= r.top || t.top >= r.bottom);
+      return {
+        on: true,
+        totals: overlaps(document.getElementById("totals").getBoundingClientRect()),
+        tabs: overlaps(document.querySelector(".app-tabs").getBoundingClientRect()),
+      };
+    });
+    record(
+      `mobile ${viewport.label}: toast keeps totals readable`,
+      toastFit.on && !toastFit.totals && !toastFit.tabs,
+      !toastFit.on ? "toast not showing" : toastFit.totals ? "toast overlaps totals" : toastFit.tabs ? "toast overlaps tabs" : "no overlap"
+    );
     const searchFont = await phone.page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("search")).fontSize));
     record(`mobile ${viewport.label}: search input is at least 16px`, searchFont >= 16, `${searchFont}px`);
     await shot(phone.page, `mobile-${viewport.label}-list`);

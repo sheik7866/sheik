@@ -4275,7 +4275,20 @@ button.grocer-item__price:disabled {
   }
 }
 
+/* On phones the basket totals sit at the bottom of the list panel, where a
+   bottom-centred toast covered the saving line (D-07). Dock the toast under
+   the app bar instead, so it never hides the totals or the tab bar. */
 @media (max-width: 520px) {
+  .toast {
+    top: calc(4.15rem + env(safe-area-inset-top));
+    bottom: auto;
+    transform: translate(-50%, -20px);
+  }
+
+  .toast.is-on {
+    transform: translate(-50%, 0);
+  }
+
   .product-grid {
     grid-template-columns: 1fr;
   }
@@ -4291,6 +4304,16 @@ button.grocer-item__price:disabled {
 }
 
 @media (max-width: 430px) {
+  /* The freshness pill and the Pro switch share one row with the brand. On a
+     375px screen the row ran 3px past the edge, so tighten the gaps. */
+  .app-bar__inner {
+    gap: 0.35rem;
+  }
+
+  .price-freshness {
+    padding-inline: 0.4rem;
+  }
+
   .app-bar .btn--sm {
     padding: 0.5rem 0.7rem;
     font-size: 0.76rem;

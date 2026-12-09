@@ -10,7 +10,7 @@ Date: 9 December 2026. Every entry says how it was found and what proves the sta
 | D-04 | Low | Deal line repeated the offer when the source description was the same as the label | **Fixed** — `dealDetail()` skips a restated description | Desktop dialog screenshot; unit test |
 | D-05 | Medium | No committed product carries two promotions, so the multi-offer path is only fixture-proven | **Open** — needs a successful refresh | `prices:verify`: 0 products with more than one |
 | D-06 | Medium | Live Foodstuffs pull returns `403` with a Cloudflare challenge from this network | **Blocked** — not bypassed | `pull-foodstuffs.mjs` exit 1 at guest token; `curl` 403 on both banners |
-| D-07 | Low | Transient toast overlaps the saving line in the totals card at 390 px | **Open** — cosmetic, self-clearing | `mobile-390x844-list.png` |
+| D-07 | Low | Transient toast overlapped the saving line in the totals card at 390 px | **Fixed** — toast docks under the app bar at 520 px and narrower; suite measures the toast box against the totals and tab bar, 0 overlap at all three widths | `mobile-390x844-list.png` |
 | D-08 | Low | CI workflow for the browser suite has not run | **Open** — needs a push, which is withheld | `.github/workflows/browser-check.yml` |
 
 No security defect was found in this mission. No secret, token or personal list data appears in the
