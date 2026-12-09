@@ -157,9 +157,31 @@ async function currentDeals(page) {
       return (bits[index >> 3] & (0x80 >> (index & 7))) !== 0;
     };
     const carried = (sku, brand, branch) => branchStocks(sku, brand, branch) !== false;
+    // A zone's deals map holds one tuple per product in older data and a list
+    // of tuples in newer data. Expand both shapes once, so every check below
+    // works with a single tuple and the checks do not silently skip after a
+    // refresh changes the shape.
+    const dealCandidates = (zoneName) => {
+      const rows = [];
+      for (const [sku, raw] of Object.entries(catalogue.zones[zoneName]?.deals || {})) {
+        const list = Array.isArray(raw) && Array.isArray(raw[0]) ? raw : raw ? [raw] : [];
+        for (const deal of list) rows.push([sku, deal]);
+      }
+      return rows;
+    };
+    const dealsFor = (zoneName, sku) => {
+      const raw = catalogue.zones[zoneName]?.deals?.[sku];
+      if (Array.isArray(raw) && Array.isArray(raw[0])) return raw;
+      return raw ? [raw] : [];
+    };
+    const zoneDeals = {
+      "pns-ni": dealCandidates("pns-ni"),
+      "nw-ni": dealCandidates("nw-ni"),
+      "nw-si": dealCandidates("nw-si"),
+    };
     const groupDeals = (zoneName, shelfIndex) => {
       const groups = new Map();
-      for (const [sku, deal] of Object.entries(catalogue.zones[zoneName]?.deals || {})) {
+      for (const [sku, deal] of dealCandidates(zoneName)) {
         const row = bySku.get(sku);
         if (!row || deal[6] !== 1) continue;
         const shelf = Number(row[shelfIndex]);
@@ -186,7 +208,7 @@ async function currentDeals(page) {
     const pnsGroups = groupDeals("pns-ni", 6);
     const nwGroups = groupDeals("nw-ni", 7);
     const multi = [];
-    for (const [sku, deal] of Object.entries(catalogue.zones["pns-ni"]?.deals || {})) {
+    for (const [sku, deal] of zoneDeals["pns-ni"]) {
       const row = bySku.get(sku);
       if (!row) continue;
       const qty = Number(deal[0]);
@@ -200,7 +222,7 @@ async function currentDeals(page) {
       multi.push({ sku, name: row[1], qty, price, pns, nw });
     }
     const club = [];
-    for (const [sku, deal] of Object.entries(catalogue.zones["nw-ni"]?.deals || {})) {
+    for (const [sku, deal] of zoneDeals["nw-ni"]) {
       const row = bySku.get(sku);
       if (!row) continue;
       const price = Number(deal[1]);
@@ -208,8 +230,10 @@ async function currentDeals(page) {
       const nw = Number(row[7]);
       if (deal[2] !== 1 || !(price > 0) || !(pns > 0) || !(nw > 0)) continue;
       if (!(price < pns) || !(price < nw)) continue;
-      const pnsDeal = catalogue.zones["pns-ni"]?.deals?.[sku];
-      if (pnsDeal && Number(pnsDeal[0]) >= 2 && Number(pnsDeal[1]) > 0) continue;
+      const pnsHasMulti = dealsFor("pns-ni", sku).some(
+        (deal) => Number(deal[0]) >= 2 && Number(deal[1]) > 0
+      );
+      if (pnsHasMulti) continue;
       if (!carried(sku, "nw", "Point Chevalier")) continue;
       club.push({ sku, name: row[1], price, pns, nw });
     }
@@ -220,19 +244,24 @@ async function currentDeals(page) {
       const row = bySku.get(sku);
       const shelf = Number(row?.[shelfIndex]);
       if (!(shelf > 0)) return null;
-      const deal = catalogue.zones[zone]?.deals?.[sku];
-      if (!deal || deal[2] === 1) return shelf * qty;
-      const threshold = Number(deal[0]);
-      const price = Number(deal[1]);
-      const dealLimit = Number(deal[3]);
-      const eligible = dealLimit > 0 ? Math.min(qty, dealLimit) : qty;
-      const groups = threshold > 1 ? Math.floor(eligible / threshold) : eligible;
-      const units = threshold > 1 ? groups * threshold : eligible;
-      const candidate = groups * price + (qty - units) * shelf;
-      return Math.min(candidate, shelf * qty);
+      // Price every offer the shopper can use without a card and take the
+      // cheapest, exactly as the app does after PRICE-01.
+      let best = shelf * qty;
+      for (const deal of dealsFor(zone, sku)) {
+        if (deal[2] === 1) continue;
+        const threshold = Number(deal[0]);
+        const price = Number(deal[1]);
+        const dealLimit = Number(deal[3]);
+        const eligible = dealLimit > 0 ? Math.min(qty, dealLimit) : qty;
+        const groups = threshold > 1 ? Math.floor(eligible / threshold) : eligible;
+        const units = threshold > 1 ? groups * threshold : eligible;
+        const candidate = groups * price + (qty - units) * shelf;
+        if (candidate < best) best = candidate;
+      }
+      return best;
     };
     const singleDeals = [];
-    for (const [sku, deal] of Object.entries(catalogue.zones["pns-ni"]?.deals || {})) {
+    for (const [sku, deal] of zoneDeals["pns-ni"]) {
       const row = bySku.get(sku);
       if (!row) continue;
       const qty = Number(deal[0]);
@@ -258,7 +287,7 @@ async function currentDeals(page) {
     );
     const single = singleDeals[0] || null;
     const pairGroups = new Map();
-    for (const [sku, deal] of Object.entries(catalogue.zones["pns-ni"]?.deals || {})) {
+    for (const [sku, deal] of zoneDeals["pns-ni"]) {
       const row = bySku.get(sku);
       if (!row) continue;
       const qty = Number(deal[0]);
@@ -270,7 +299,7 @@ async function currentDeals(page) {
       if (qty !== 1 || deal[2] === 1 || deal[6] !== 1 || !promo) continue;
       if (!(limit >= 3 && limit <= 12) || !(price > 0) || !(shelf > 0) || !(price < shelf)) continue;
       if (shelf - price < 50 || !(nw > 0)) continue;
-      if (catalogue.zones["nw-ni"]?.deals?.[sku]) continue;
+      if (dealsFor("nw-ni", sku).length) continue;
       const key = `${promo}|${price}|${limit}`;
       if (!pairGroups.has(key)) {
         pairGroups.set(key, { promo, price, limit, shelf, products: [] });
@@ -329,7 +358,7 @@ async function currentDeals(page) {
       break;
     }
     const nwSingles = [];
-    for (const [sku, deal] of Object.entries(catalogue.zones["nw-si"]?.deals || {})) {
+    for (const [sku, deal] of zoneDeals["nw-si"]) {
       const row = bySku.get(sku);
       if (!row) continue;
       const qty = Number(deal[0]);

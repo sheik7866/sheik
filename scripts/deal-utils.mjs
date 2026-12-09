@@ -1,4 +1,4 @@
-/* Turn a Foodstuffs product's promotion into a compact deal tuple.
+/* Turn a Foodstuffs product's promotions into compact deal tuples.
  *
  * A tuple is [threshold, rewardValue, clubFlag, limit, description, promoId, multiProducts]:
  *   threshold    how many units must be bought (1 = single item)
@@ -9,6 +9,12 @@
  *   promoId      Foodstuffs promotion id, used to pool mix-and-match products
  *   multiProducts 1 when different products can share the promotion
  *
+ * A product can carry several usable promotions at once (a club single and a
+ * multi-buy, for example). dealCandidatesForProduct() returns every one of
+ * them so the app can choose after the shopper says whether they have a club
+ * card. dealForProduct() keeps the old single-tuple result for any caller that
+ * still wants one.
+ *
  * Single-item specials, multi-buys and club-card prices are kept when their
  * per-unit price beats the branch's single-item shelf price. A NEW_PRICE
  * promotion is not always folded into the shelf price — PAK'nSAVE's "Extra
@@ -16,11 +22,11 @@
  * too and the app uses the lower price for a single unit.
  */
 
-export function dealForProduct(product, priceCents) {
+function promotionCandidates(product, priceCents) {
   const shelfPrice = Number(priceCents);
-  if (!Number.isFinite(shelfPrice) || shelfPrice <= 0) return null;
+  if (!Number.isFinite(shelfPrice) || shelfPrice <= 0) return [];
 
-  let best = null;
+  const candidates = [];
   const promotions = Array.isArray(product?.promotions) ? product.promotions : [];
 
   for (const promotion of promotions) {
@@ -32,7 +38,7 @@ export function dealForProduct(product, priceCents) {
     if (!Number.isInteger(rewardValue) || rewardValue <= 0) continue;
     if (rewardValue / threshold >= shelfPrice) continue;
 
-    const candidate = {
+    candidates.push({
       best: promotion?.bestPromotion === true,
       unit: rewardValue / threshold,
       value: [
@@ -48,8 +54,31 @@ export function dealForProduct(product, priceCents) {
           : "",
         promotion?.multiProducts === true ? 1 : 0,
       ],
-    };
+    });
+  }
 
+  return candidates;
+}
+
+/* Every promotion a shopper could use at this price, as tuples. Two offers with
+   the same terms (for example duplicate source rows) are kept once. */
+export function dealCandidatesForProduct(product, priceCents) {
+  const seen = new Set();
+  const values = [];
+  for (const candidate of promotionCandidates(product, priceCents)) {
+    const key = candidate.value.join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    values.push(candidate.value);
+  }
+  return values;
+}
+
+/* The single best promotion: the source's own "best" flag wins, then the lowest
+   per-unit price. Used where one deal is enough to describe an offer. */
+export function dealForProduct(product, priceCents) {
+  let best = null;
+  for (const candidate of promotionCandidates(product, priceCents)) {
     if (
       !best ||
       (candidate.best && !best.best) ||
@@ -58,6 +87,5 @@ export function dealForProduct(product, priceCents) {
       best = candidate;
     }
   }
-
   return best ? best.value : null;
 }

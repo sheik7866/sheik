@@ -95,11 +95,12 @@ price path — but an estimate *is* written to `product.base` (`PRICE-07`).
 ```
 
 `data/store-prices/<branchId>.json` holds only **differences** from the island list:
-`{ storeId, checkedAt, prices: {id: cents}, deals: {id: tuple}, units: {} }`.
+`{ storeId, checkedAt, prices: {id: cents}, deals: {id: tuple or [tuple, …]}, units: {} }`.
 
 A deal tuple is `[threshold, rewardCents, clubFlag, limit, description, promoId, multiProducts]`
-(`scripts/deal-utils.mjs`). Only the single best promotion per product is stored — the root
-cause of `PRICE-01`.
+(`scripts/deal-utils.mjs`). Since the Week 1 fix, a product can hold a **list** of tuples, one per
+usable promotion, and the app chooses after the club-card filter. Older committed data holds a
+single tuple; the app reads both shapes (`PRICE-01`).
 
 Woolworths files use the same shape but hold the branch's whole price list; `index.json`
 carries `fetchedAt` and `sourceDate` (the day Grocer published), which are not always equal.

@@ -1097,23 +1097,47 @@ function normalizeDeal(raw) {
   };
 }
 
-function dealFromMap(deals, productId, store) {
-  if (!deals || typeof deals !== "object") return null;
-  const direct = normalizeDeal(deals[productId]);
-  if (direct) return direct;
+/* A product can list more than one promotion: a club single and a multi-buy,
+   for example. Older data files hold one tuple; newer ones hold a list of
+   tuples. Both shapes are read here, so the app does not depend on a refresh. */
+function normalizeDeals(raw) {
+  if (raw == null) return [];
+  const list = Array.isArray(raw) && Array.isArray(raw[0]) ? raw : [raw];
+  return list.map(normalizeDeal).filter(Boolean);
+}
+
+function dealsFromMap(deals, productId, store) {
+  if (!deals || typeof deals !== "object") return [];
+  const direct = normalizeDeals(deals[productId]);
+  if (direct.length) return direct;
   const skuId = demoSkuId(productId, store.chain);
-  return skuId ? normalizeDeal(deals[skuId]) : null;
+  return skuId ? normalizeDeals(deals[skuId]) : [];
 }
 
 /* Club and multi-buy terms come from the branch's own product pull. A missing
    entry means that branch did not list a deal, not that the island deal applies. */
-function storeDealFor(productId, store) {
-  if (!store) return null;
+function storeDealsFor(productId, store) {
+  if (!store) return [];
   if (BASE_STORE_IDS.has(store.storeId)) {
-    return dealFromMap(ZONE_DEALS[store.zone], productId, store);
+    return dealsFromMap(ZONE_DEALS[store.zone], productId, store);
   }
   const entry = storePriceEntry(store);
-  return entry ? dealFromMap(entry.deals, productId, store) : null;
+  return entry ? dealsFromMap(entry.deals, productId, store) : [];
+}
+
+/* The offer to show beside a price: what the shopper can use right now, at the
+   lowest unit cost. Pricing itself evaluates every offer; see
+   basketLinePricing(). */
+function storeDealFor(productId, store) {
+  const deals = storeDealsFor(productId, store);
+  const usable = deals.filter((deal) => !deal.club || state.clubCard);
+  // Prefer what the shopper can use, but keep a club-only offer visible on the
+  // card so it can be compared before the switch is turned on.
+  const pool = usable.length ? usable : deals;
+  return pool.reduce((best, deal) => {
+    if (!best) return deal;
+    return deal.price / deal.threshold < best.price / best.threshold ? deal : best;
+  }, null);
 }
 
 /* Price a basket line at its quantity, using the branch's own terms. Multi-buys
@@ -1125,30 +1149,37 @@ function basketLinePricing(productId, store, qty) {
   if (shelfPrice == null) return null;
   const count = Math.max(1, Math.min(Math.round(qty), 99));
   const shelfTotal = Math.round(shelfPrice * count * 100) / 100;
-  const deal = storeDealFor(productId, store);
-  const clubDealAvailable = Boolean(deal?.club);
+  const deals = storeDealsFor(productId, store);
+  const clubDealAvailable = deals.some((deal) => deal.club);
   let total = shelfTotal;
+  let deal = null;
   let dealGroups = 0;
   let dealUnits = 0;
 
-  if (deal && (!deal.club || state.clubCard)) {
-    const eligible = deal.limit > 0 ? Math.min(count, deal.limit) : count;
-    if (deal.threshold > 1) {
-      dealGroups = eligible >= deal.threshold ? Math.floor(eligible / deal.threshold) : 0;
-      dealUnits = dealGroups * deal.threshold;
-    } else {
-      dealUnits = eligible;
-      dealGroups = eligible;
+  /* Every offer the shopper can use is priced and the cheapest wins. A club
+     offer is skipped when the card switch is off, so a usable multi-buy is not
+     hidden by it. */
+  for (const offer of deals) {
+    if (offer.club && !state.clubCard) continue;
+    const eligible = offer.limit > 0 ? Math.min(count, offer.limit) : count;
+    const groups = offer.threshold > 1 ? Math.floor(eligible / offer.threshold) : eligible;
+    const units = offer.threshold > 1 ? groups * offer.threshold : eligible;
+    if (units <= 0) continue;
+    const candidate =
+      Math.round((groups * offer.price + (count - units) * shelfPrice) * 100) / 100;
+    if (candidate < total - 0.004) {
+      total = candidate;
+      deal = offer;
+      dealGroups = groups;
+      dealUnits = units;
     }
-    if (dealUnits > 0) {
-      const candidate =
-        Math.round((dealGroups * deal.price + (count - dealUnits) * shelfPrice) * 100) / 100;
-      if (candidate < shelfTotal) total = candidate;
-      else {
-        dealGroups = 0;
-        dealUnits = 0;
-      }
-    }
+  }
+  if (!deal) {
+    // Keep the offer visible beside the price even when this quantity does not
+    // qualify yet; dealApplied below says whether it was charged.
+    deal = storeDealFor(productId, store);
+    dealGroups = 0;
+    dealUnits = 0;
   }
 
   const dealApplied = total < shelfTotal - 0.004;
@@ -1196,7 +1227,7 @@ function basketPricingAtStore(store) {
       dealUnits: 0,
       dealRemainder: count,
       savings: 0,
-      clubDealAvailable: Boolean(deal?.club),
+      clubDealAvailable: shelfPrice == null ? false : storeDealsFor(row.id, store).some((entry) => entry.club),
       missing: shelfPrice == null,
       unstocked: shelfPrice == null && knownUnavailable(row.id, store.id),
       grouped: false,
@@ -1397,7 +1428,9 @@ function storePricesReady(store) {
   if (store.specialsOnly) return true;
   if (BASE_STORE_IDS.has(store.storeId)) return true;
   const entry = STORE_PRICE_CACHE.get(store.storeId);
-  return entry?.status === "ready" || entry?.status === "error";
+  // An error is not a price list. Treating it as ready is what let the island
+  // base price stand in for a branch that never loaded (BUG-02).
+  return entry?.status === "ready";
 }
 
 /* The catalogue id a product is ranged and stocked under at a chain: demo
@@ -1478,16 +1511,20 @@ function importDateLabel(imp = IMPORTS[0]) {
   return new Intl.DateTimeFormat("en-NZ", { day: "numeric", month: "short", year: "numeric" }).format(date);
 }
 
+/* The oldest check among the datasets on screen. The newest branch used to be
+   reported here, which hid a stale one (PRICE-09). */
 function priceCheckLabel() {
   const iso =
     [
+      ...priceDataDates().map((day) => `${day}T00:00:00Z`),
       ...IMPORTS.map((imp) => imp.checkedAt),
       CATALOGUE?.checkedAt,
-      ...[...STORE_PRICE_CACHE.values()].map((entry) => entry.checkedAt),
+      ...[...STORE_PRICE_CACHE.values()]
+        .filter((entry) => entry.status === "ready")
+        .map((entry) => entry.checkedAt),
     ]
       .filter(Boolean)
-      .sort()
-      .at(-1) || "";
+      .sort()[0] || "";
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
@@ -1546,9 +1583,11 @@ function priceFor(productId, storeId) {
 function effectivePriceFor(productId, store) {
   const shelf = priceFor(productId, store.id);
   if (shelf == null) return null;
-  const deal = storeDealFor(productId, store);
-  if (deal && deal.threshold === 1 && !deal.club && deal.price < shelf) return deal.price;
-  return shelf;
+  const singles = storeDealsFor(productId, store).filter(
+    (deal) => deal.threshold === 1 && (!deal.club || state.clubCard) && deal.price < shelf
+  );
+  if (!singles.length) return shelf;
+  return singles.reduce((best, deal) => (deal.price < best ? deal.price : best), shelf);
 }
 
 /* Unit prices are advertised by the price lists as strings such as
@@ -1675,9 +1714,12 @@ function unitPriceFromReference(reference, price, basePrice) {
   };
 }
 
-function unitPriceFor(product, store) {
+function unitPriceFor(product, store, priceOverride = null) {
   if (!product || !store) return null;
-  const price = effectivePriceFor(product.id, store);
+  const price =
+    priceOverride != null && Number.isFinite(priceOverride)
+      ? priceOverride
+      : effectivePriceFor(product.id, store);
   if (price == null) return null;
   const catalogueId =
     product.source === "catalogue"
@@ -3399,7 +3441,9 @@ function receiptGroups() {
           if (!product) return null;
           const unavailable = pricing.missing;
           const kind = unavailable ? null : priceKind(pricing.productId, store.id);
-          const unit = unavailable ? null : unitPriceFor(product, store);
+          // Use the line's own per-unit cost, so a deal rate is not shown
+          // against an undiscounted unit price.
+          const unit = unavailable ? null : unitPriceFor(product, store, pricing.unit);
           return {
             product,
             qty: pricing.qty,
@@ -3799,16 +3843,58 @@ function applySharedListFromUrl() {
   const match = /(?:^#|&)list=([A-Za-z0-9_-]+)/.exec(window.location.hash || "");
   if (!match) return false;
   const shared = decodeListPayload(match[1]);
-  if (!shared) return false;
-  state.list = shared.list;
-  state.picked = shared.picked;
-  if (shared.stores.length) state.stores = shared.stores.slice(0, storeCap());
+  if (!shared) {
+    toast("This list link couldn't be opened.");
+    return false;
+  }
+  /* A shared link adds its items to the shopper's own list. It must never
+     replace it: opening a family member's link used to delete the recipient's
+     basket with no warning and no way back (BUG-01). */
+  const before = {
+    list: state.list.map((row) => ({ ...row })),
+    picked: [...state.picked],
+    stores: [...state.stores],
+  };
+  const existing = new Map(state.list.map((row) => [row.id, row]));
+  for (const row of shared.list) {
+    const current = existing.get(row.id);
+    if (current) {
+      current.qty = Math.min(99, current.qty + row.qty);
+    } else {
+      const copy = { id: row.id, qty: row.qty };
+      state.list.push(copy);
+      existing.set(row.id, copy);
+    }
+  }
+  for (const id of shared.picked) {
+    if (!state.picked.includes(id)) state.picked.push(id);
+  }
+  const cap = storeCap();
+  for (const id of shared.stores) {
+    if (state.stores.length >= cap) break;
+    if (!state.stores.includes(id)) state.stores.push(id);
+  }
   saveState();
   try {
     history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   } catch {
     /* Restricted history (for example file://) — the list is already loaded. */
   }
+  const added = shared.list.length;
+  toast(`Shared list added: ${added} item${added === 1 ? "" : "s"}.`, {
+    actionLabel: "Undo",
+    duration: 8000,
+    onAction: () => {
+      state.list = before.list.map((row) => ({ ...row }));
+      state.picked = before.picked.filter((id) =>
+        state.list.some((row) => row.id === id)
+      );
+      state.stores = before.stores;
+      saveState();
+      renderAll();
+      toast("Your own list is back.");
+    },
+  });
   return true;
 }
 
@@ -3892,13 +3978,18 @@ function renderAll() {
 
 /* ---------- Actions ---------- */
 
+const STORE_PRICE_RETRY_MS = 60 * 1000;
+
 async function ensureStorePrices(storeId) {
   const store = STORE_MAP.get(storeId);
+  if (!store || store.specialsOnly || BASE_STORE_IDS.has(store.storeId)) return;
+  const existing = STORE_PRICE_CACHE.get(store.storeId);
+  if (existing && existing.status !== "error") return;
+  // One failed fetch must not disable the branch for the whole session, and a
+  // retry must not storm the source. Wait out the cooldown, then try again.
   if (
-    !store ||
-    store.specialsOnly ||
-    BASE_STORE_IDS.has(store.storeId) ||
-    STORE_PRICE_CACHE.has(store.storeId)
+    existing?.status === "error" &&
+    Date.now() - (Number(existing.failedAt) || 0) < STORE_PRICE_RETRY_MS
   ) {
     return;
   }
@@ -3929,6 +4020,7 @@ async function ensureStorePrices(storeId) {
       prices: {},
       deals: {},
       checkedAt: "",
+      failedAt: Date.now(),
     });
     console.warn(`Branch prices unavailable for ${storeLabel(store)}`, error);
   }
@@ -5467,13 +5559,33 @@ function renderCoverageLine() {
   el.coverageLine.hidden = false;
 }
 
-/* The newest price import is the app's shelf-price date. It stays visible in
-   the top bar on every tab, and gains an age warning once a nightly refresh
-   is late, so stale prices cannot hide inside the catalogue banner. */
+/* The oldest dataset on screen dates the app. It stays visible in the top bar
+   on every tab, and gains an age warning once a nightly refresh is late, so
+   stale prices cannot hide inside the catalogue banner. */
+/* The dates that actually date the price data on screen: the catalogue, each
+   selected branch's own file, and the published date of a specials-only or
+   Woolworths branch. The header must describe the oldest of these, not just
+   Foodstuffs. */
+function priceDataDates(stores = selectedStores()) {
+  const dates = [];
+  const catalogueDay = String(CATALOGUE?.fetchedAt || IMPORTS[0]?.fetchedAt || "").slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(catalogueDay)) dates.push(catalogueDay);
+  for (const store of stores) {
+    if (!store) continue;
+    // A base branch publishes no branch file; its prices are the catalogue's.
+    if (BASE_STORE_IDS.has(store.storeId)) continue;
+    const entry = STORE_PRICE_CACHE.get(store.storeId);
+    let iso = entry?.status === "ready" ? entry.checkedAt : "";
+    if (!iso && (store.specialsOnly || store.chain === "wow")) iso = store.checkedAt;
+    const day = String(iso || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) dates.push(day);
+  }
+  return dates;
+}
+
 function priceRefreshDate() {
-  const iso = String(CATALOGUE?.fetchedAt || IMPORTS[0]?.fetchedAt || "");
-  const day = iso.slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "";
+  const dates = priceDataDates().sort();
+  return dates[0] || "";
 }
 
 function daysSince(iso) {
@@ -5494,8 +5606,8 @@ function renderStaleBanner(age, long) {
   }
   const ageText = age === 1 ? "1 day" : `${age} days`;
   el.staleBanner.textContent =
-    `Shelf prices are from ${long} — ${ageText} old. ` +
-    `The nightly refresh has not updated them yet, so prices may have changed.`;
+    `A price source is from ${long} — ${ageText} old. ` +
+    `The nightly refresh has not updated it yet, so prices may have changed.`;
   el.staleBanner.hidden = false;
 }
 
@@ -5536,7 +5648,7 @@ function renderImportBanner() {
     `Every PAK'nSAVE and New World branch uses its own branch price list where prices differ ` +
     `from the four island base lists. Stock coverage is that branch's own product range, not a shared island list` +
     `${branches ? ` (${branches.toLocaleString("en-NZ")} branches checked ${coverageAt})` : ""}. ` +
-    `Last successful price check: ${checkedAt || "not recorded"}. ` +
+    `Oldest price check: ${checkedAt || "not recorded"}. ` +
     `Import dated ${importDateLabel()}. A pack with no published price is left blank until you record one.`;
   el.importBanner.hidden = false;
 }
@@ -5548,7 +5660,6 @@ const sharedListOpened = applySharedListFromUrl();
 renderAll();
 setTab(sharedListOpened ? "list" : state.tab || (state.stores.length ? "catalog" : "stores"));
 for (const storeId of state.stores) void ensureStorePrices(storeId);
-if (sharedListOpened) toast("Shared shopping list opened.");
 
 /* Recheck the shelf-price age when a left-open tab comes back into view. */
 document.addEventListener("visibilitychange", () => {

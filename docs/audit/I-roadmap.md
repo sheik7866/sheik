@@ -68,6 +68,20 @@ the smoke test; a 50-row basket stays responsive on a mid-range device — measu
 **Week 4 gate:** accessibility pass with keyboard + one screen reader; smoke green; a human
 sign-off on the visual diff.
 
+## Week 1 status (9 December 2026)
+
+| # | Item | Status |
+|---|---|---|
+| 1.1 | Pricing unit tests | **Done** — `test/pricing-basket.test.mjs`, 8 tests. All 40 tests pass; baseline was 17. |
+| 1.2 | Unit-price and GTIN table tests | Deferred to week 2; no unit-price code changed in this set. |
+| 1.3 | Shared link merges, with Undo | **Done** — `test/shared-list.test.mjs`, 5 tests. |
+| 1.4 | Branch fetch not "ready" on error, 60 s retry | **Done** — `test/store-price-fetch.test.mjs`, 5 tests. |
+| 1.5 | Every usable promotion kept and chosen at pricing time | **Done in code**; needs the next refresh to supply multi-promotion data. Writer and smoke test changed together. |
+| 1.6 | Unit price follows the deal | **Receipt done**; product dialog and sort still use the shelf rate. Next set. |
+| 1.7 | Freshness label = oldest dataset | **Done** — `test/price-freshness.test.mjs`, 3 tests; banner copy now says "a price source". |
+
+Not merged or deployed: awaiting human approval (protocol section 11).
+
 ## Deliberately deferred (needs approval or more evidence)
 
 | Item | Why |
