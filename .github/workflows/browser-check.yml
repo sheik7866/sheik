@@ -1,5 +1,6 @@
 name: Browser check
 
+# Runs the browser suite against a local static server on a GitHub runner.
 on:
   workflow_dispatch:
   schedule:
