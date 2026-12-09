@@ -99,6 +99,26 @@ explicit approval.** `main` stays at `c933ced`.
 Every change: separate small diff, named test seen failing first, `npm test` + `node --check`,
 comment-only cross-review, then human approval. Nothing merges to `main` without it.
 
+## Environment finding (9 December 2026)
+
+The local browser run was attempted. It is blocked in this VM, with evidence:
+
+| Step | Result |
+|---|---|
+| `npm ci --no-audit --no-fund` | ok — 6 packages in 967 ms |
+| `npx playwright --version` | 1.65.1 |
+| `npx playwright install chromium` | ok — 199.3 MiB downloaded |
+| `chromium.launch()` | fails: `error while loading shared libraries: libglib-2.0.so.0` |
+| `npx playwright install-deps chromium` | fails: `sudo: The "no new privileges" flag is set`; uid is not root |
+| `/usr/lib/x86_64-linux-gnu/libglib-2.0.so.0` | absent |
+| `python3 -m http.server 4173 --bind 127.0.0.1` | HTTP 200, `app.html` served |
+
+So P2 and P5 cannot execute here until the image carries Chromium's system libraries. The CI
+runner already runs `npx playwright install --with-deps chromium` (`pages.yml:486`), so the suite
+belongs there, or on a machine where the libraries exist. The attempted check lives at
+`node_modules/.tb-browser-check.mjs` (gitignored, not part of the repository); mission 2 should
+commit it as `scripts/browser-check.mjs`. No production URL was contacted.
+
 ## Open risks
 
 - No committed data holds two promotions yet, so PRICE-01's gain appears only after a refresh.
