@@ -1314,6 +1314,12 @@ function basketPricingAtStore(store) {
       line.grouped = true;
       remainingDiscount = Math.round((remainingDiscount - line.savings) * 100) / 100;
     });
+    // The grouped line is not priced again below, so it needs its own charged
+    // per-unit cost here or the receipt and list row fall back to the shelf
+    // price and contradict the line total.
+    for (const line of group) {
+      if (line.grouped) line.unit = line.total / line.qty;
+    }
   }
 
   for (const line of lines) {
@@ -4537,7 +4543,7 @@ function openProduct(productId) {
                   return `
                 <tr class="${isCheapest ? "is-best" : ""}">
                   <th scope="row">${escapeHtml(offer.store.name)}<span>${escapeHtml(offer.store.branch)}</span></th>
-                  <td class="dialog__price">${money.format(offer.price)}${note ? `<small class="dialog__checked">${note}</small>` : ""}${deal ? `<small class="dialog__deal">${escapeHtml(dealDetail(deal))}</small>` : ""}${unit ? `<small class="dialog__unit">${escapeHtml(unit.display)} at this price</small>` : ""}${dealRate ? `<small class="dialog__unit dialog__unit--deal">${escapeHtml(dealRate.display)} with ${escapeHtml(dealLabel(deal))}</small>` : ""}</td>
+                  <td class="dialog__price">${money.format(offer.price)}${note ? `<small class="dialog__checked">${note}</small>` : ""}${deal ? `<small class="dialog__deal">${escapeHtml(dealDetail(deal))}</small>` : ""}${unit ? `<small class="dialog__unit">${escapeHtml(unit.display)} at this price</small>` : ""}${dealRate ? `<small class="dialog__unit dialog__unit--deal">${escapeHtml(dealRate.display)} when you buy ${deal.threshold}</small>` : ""}</td>
                   <td>${isCheapest ? "Cheapest" : `+${money.format(offer.price - cheapestPrice)}`}</td>
                 </tr>`;
                 })

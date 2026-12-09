@@ -70,5 +70,5 @@ test("the product dialog separates the shelf rate from the deal rate", () => {
   const html = harness.elementFor("dialog-content").innerHTML;
 
   assert.match(html, /\$0\.25\/100ml at this price/, "the shelf rate is labelled");
-  assert.match(html, /\$0\.22\/100ml with Multi-buy 2 for \$9\.00/, "the deal rate names the offer");
+  assert.match(html, /\$0\.22\/100ml when you buy 2/, "the deal rate names the quantity");
 });

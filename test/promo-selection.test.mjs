@@ -83,6 +83,21 @@ test("a pool that would raise a line above its own club price is not applied", (
   assert.equal(harness.run(`assortedGroups(basketPricingAtStore(STORE_MAP.get("${STORE_ID}"))).length`), 0);
 });
 
+test("a pooled line carries the unit rate it was charged", () => {
+  const harness = basket({ milkShelf: 5, eggsShelf: 5, milkClub: 320 });
+  const lines = JSON.parse(
+    JSON.stringify(harness.run(`basketPricingAtStore(STORE_MAP.get("${STORE_ID}"))`))
+  );
+  const milk = lines.find((line) => line.productId === "milk-2l");
+  assert.equal(milk.total, 3.5);
+  assert.equal(milk.unit, 3.5, "a grouped line must carry its charged average");
+
+  const receipt = JSON.parse(JSON.stringify(harness.run(`receiptGroups()`)));
+  const row = receipt[0].lines.find((line) => line.product.id === "milk-2l");
+  assert.equal(row.unit.display, "$0.18/100ml", "the receipt must not show the shelf rate");
+  assert.equal(row.deal.multiProducts, true, "the line is labelled with the pooled offer");
+});
+
 test("with the card off the club single is ignored and the pool still applies", () => {
   const result = totalOf(basket({ milkShelf: 5, eggsShelf: 5, milkClub: 320, clubCard: false }).run);
   assert.equal(result.total, 7);
