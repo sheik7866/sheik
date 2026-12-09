@@ -34,7 +34,6 @@
 
 import { chromium } from "playwright";
 import fs from "node:fs";
-import { pushProductOnce } from "./deal-utils.mjs";
 
 const DEFAULT_TARGET = "https://sheik7866.github.io/sheik/app.html";
 
@@ -199,7 +198,12 @@ async function currentDeals(page) {
             products: [],
           });
         }
-        pushProductOnce(groups.get(id).products, { sku, name: row[1], brand: row[2], shelf });
+        // This runs inside the page, so the helper from deal-utils is not in
+        // scope here; count each SKU once per group inline.
+        const products = groups.get(id).products;
+        if (!products.some((product) => product.sku === sku)) {
+          products.push({ sku, name: row[1], brand: row[2], shelf });
+        }
       }
       for (const group of groups.values()) {
         group.products.sort((a, b) => a.name.localeCompare(b.name));
@@ -305,7 +309,10 @@ async function currentDeals(page) {
       if (!pairGroups.has(key)) {
         pairGroups.set(key, { promo, price, limit, shelf, products: [] });
       }
-      pushProductOnce(pairGroups.get(key).products, { sku, name: row[1], shelf });
+      const pairProducts = pairGroups.get(key).products;
+      if (!pairProducts.some((product) => product.sku === sku)) {
+        pairProducts.push({ sku, name: row[1], shelf });
+      }
     }
     let pnsPair = null;
     for (const group of pairGroups.values()) {
@@ -646,7 +653,7 @@ async function main() {
     step("checking the last price-check time");
     const importBanner = normalize(await page.locator("#import-banner").innerText());
     assert(
-      importBanner.includes("Last successful price check:") &&
+      importBanner.includes("Oldest price check:") &&
         /\d{1,2}:\d{2}\s*(am|pm)/i.test(importBanner),
       `import banner has no price-check time: ${importBanner}`
     );
