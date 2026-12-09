@@ -74,6 +74,15 @@ export function dealCandidatesForProduct(product, priceCents) {
   return values;
 }
 
+/* One SKU can carry two promotions with the same group id, so a group must
+   count each product once. Without this a "pair" check can pair one product
+   with itself and still pass. */
+export function pushProductOnce(products, product) {
+  if (products.some((row) => row.sku === product.sku)) return false;
+  products.push(product);
+  return true;
+}
+
 /* The single best promotion: the source's own "best" flag wins, then the lowest
    per-unit price. Used where one deal is enough to describe an offer. */
 export function dealForProduct(product, priceCents) {
