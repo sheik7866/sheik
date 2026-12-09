@@ -77,10 +77,25 @@ sign-off on the visual diff.
 | 1.3 | Shared link merges, with Undo | **Done** — `test/shared-list.test.mjs`, 5 tests. |
 | 1.4 | Branch fetch not "ready" on error, 60 s retry | **Done** — `test/store-price-fetch.test.mjs`, 5 tests. |
 | 1.5 | Every usable promotion kept and chosen at pricing time | **Done in code**; needs the next refresh to supply multi-promotion data. Writer and smoke test changed together. |
-| 1.6 | Unit price follows the deal | **Receipt done**; product dialog and sort still use the shelf rate. Next set. |
+| 1.6 | Unit price follows the deal | **Done** — receipt, product dialog and list rows show the deal rate; `test/deal-units.test.mjs` plus browser checks. Sort still uses the shelf rate (`PRICE-04`). |
 | 1.7 | Freshness label = oldest dataset | **Done** — `test/price-freshness.test.mjs`, 3 tests; banner copy now says "a price source". |
 
 Not merged or deployed: awaiting human approval (protocol section 11).
+
+## Mission 3 status — browser quality (9 December 2026)
+
+| Item | Status |
+|---|---|
+| Playwright suite runnable locally and in CI | **Done locally** — 60/60 checks, twice in a row; CI workflow added, not yet executed (no push). |
+| Phone widths 390, 375, 430 | **Done** — no overflow, cards and dialogs fit, tabs/search/basket/list pass. |
+| Full shopping journey | **Done** — 13/13, including receive + merge + Undo in a second tab. |
+| Price accuracy | **Done** — 10/10 browser cases; 58 unit tests. |
+| Accessibility | **Partly done** — keyboard, focus, names, labels, measured contrast pass; no screen reader. |
+| Data reliability | **Blocked live, verified offline** — source returns 403 to this network; `npm run prices:verify` checks shape, coverage and dates. |
+| Defects | D-01 to D-04 fixed; D-05 to D-08 open or blocked (`docs/ai-team/reports/defects.md`). |
+
+Still true: no committed product carries two promotions, so the multi-offer path is proven by
+fixtures and tests, not by live data. The next successful refresh is the gate for that.
 
 ## Deliberately deferred (needs approval or more evidence)
 

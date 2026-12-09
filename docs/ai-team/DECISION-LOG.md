@@ -14,6 +14,7 @@ and status instead.
 |---|---|---|---|---|---|---|---|
 | 2026-12-09 | Full repository audit, first mission | A — six separate runs | Chief Architect (consolidation); Code, UI/UX, Price, QA, DevOps, Security each ran separately | Audit accepted; no code change | 60 findings, 15 High | `docs/audit/*`, `docs/ai-team/*` | Not required (no code changed) |
 | 2026-12-09 | Adopt global multi-agent protocol | A — six separate runs | Chief Architect (plan, consolidation); Code, UI/UX, Price, QA, DevOps, Security each ran separately and returned an assessment | Protocol adopted; README loop replaced; charters updated | 9 protocol corrections (below) | `docs/ai-team/*`, `docs/audit/README.md` | Approved; committed in `6b00b62` |
+| 2026-12-09 | Mission 3: real browser QA, mobile, journey, prices, accessibility, data reliability | C — six separate cross-review runs; implementation one pass | Chief Architect (suite, fixes, evidence, reports); Code, UI/UX, Price, QA, DevOps, Security reviewed the branch separately | 60 browser checks pass twice in a row at three phone widths; five reports and a defect list; three UI defects found and fixed; live pull blocked, offline verifier added | D-01 pill, D-02 input size, D-03 dialog focus, D-04 repeated copy; source 403 | `app.js`, `app.css`, browser suite, CI workflow, verifier, reports, screenshots | **Merge, push and deploy withheld; awaiting separate approval** |
 | 2026-12-09 | Mission 2: R-1, R-2, R-3, PRICE-03, contract proof, refresh attempt | C — six separate cross-review runs; implementation one pass | Chief Architect (implementation, evidence, report); Code, UI/UX, Price, QA, DevOps, Security reviewed the diff separately and returned objections or no objection | Five fixes shipped on a branch, each with a test seen failing first; array contract proven through the builder; refresh blocked by a Cloudflare challenge; browser run blocked by missing system libraries | Code: pooled lines had no unit rate — fixed in `df255e9`. UI: repeated offer copy — shortened. Others: no objection | `77fccda`, `57e2b8d`, `df255e9`, `ab763a3`, report and browser suite | **Merge, push and deploy withheld; awaiting separate approval** |
 | 2026-12-09 | Week 1: pricing and data-integrity fixes | A — six separate runs, twice | Chief Architect (plan, implementation, consolidation); Code, UI/UX, Price, QA, DevOps, Security each reviewed the plan, then the finished diff | 5 of 7 week-1 items shipped on a branch; PRICE-01 data contract changed with the smoke test in the same change | Blocking: smoke test still read flat tuples; fixed. Non-blocking copy and test gaps fixed | 12 files in `80670ed`; log in the follow-up commit | **Approved by the user; committed in `80670ed`. Merge, push and deploy withheld.** |
 
@@ -194,6 +195,36 @@ and status instead.
 - **Reviewer:** DevOps and Security cross-review.
 - **Evidence:** exit 1, no output file, `git status --short data/` empty, message redacted of any
   long value.
+
+### D-015 — Three user-visible defects found by the browser suite (9 December 2026)
+
+- **Decision:** fix all three on the branch, each with a check that failed before the change.
+- **D-01:** the freshness pill was rendered at boot and again on `renderAll()`; branch files that
+  arrived later did not update it, so a day-old branch price showed today's catalogue date. Fixed by
+  calling `renderPriceFreshness()` from `renderAll()`.
+- **D-02:** `.shop-search input` was 14.4 px at 430 px and below. iOS zooms on focus below 16 px.
+  Fixed to 1 rem.
+- **D-03:** `showModal()` left focus outside the content in headless Chromium. Focusing the close
+  button fixed it once, then the barcode re-render dropped focus again. The dialog element itself
+  now gets `tabindex="-1"` and focus.
+- **Alternatives:** treat D-01 as cosmetic (rejected: it misstates price age); leave D-03 to the
+  browser's default (rejected: measured failure).
+- **Reversible?** Yes, three small reverts; no data or contract change.
+- **Reviewer:** UI/UX and QA cross-review; evidence in `reports/accessibility-report.md`.
+- **Evidence:** browser suite failed on each check first, then 60/60 twice; `npm test` 58/58.
+
+### D-016 — Verify refreshes from the published data, not by defeating the challenge (9 December 2026)
+
+- **Decision:** do not attempt to bypass the Cloudflare 403. Add `scripts/verify-price-data.mjs` as
+  the stable check of what the refresh published, and run it in CI beside the browser suite.
+- **What it checks:** catalogue date and count, branch file coverage, tuple shape in both the
+  catalogue and branch files, products with more than one promotion, oldest date and age.
+- **Alternatives:** rotate IPs or spoof a browser fingerprint (rejected: bypassing access controls);
+  change the pull's User-Agent (already sends an identifying one with Origin and Referer).
+- **Reversible?** Yes; the verifier only reads.
+- **Reviewer:** DevOps and Security.
+- **Evidence:** `curl` 403 on both banners; verifier output 46,994 products, 203 branches, 0 missing,
+  482,730 tuples, 0 malformed, 1 day old.
 
 ## Cross-review record (step 6)
 
