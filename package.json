@@ -22,6 +22,7 @@
     "gtins:audit": "node scripts/backfill-gtins-audit.mjs",
     "smoke:live": "node scripts/smoke-live.mjs",
     "browser:check": "node scripts/browser-check.mjs",
+    "prices:verify": "node scripts/verify-price-data.mjs",
     "barcode:check": "node scripts/check-barcode-margin.mjs"
   },
   "devDependencies": {
