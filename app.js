@@ -1128,6 +1128,19 @@ function storeDealsFor(productId, store) {
 /* The offer to show beside a price: what the shopper can use right now, at the
    lowest unit cost. Pricing itself evaluates every offer; see
    basketLinePricing(). */
+/* The offer a shared promotion should group on: the cheapest per-unit offer
+   that other products can join. A cheaper club single must not stop the line
+   from joining a multi-buy that prices the basket better. */
+function groupedDealFor(productId, store) {
+  const deals = storeDealsFor(productId, store).filter(
+    (deal) => deal.multiProducts && deal.promoId && (!deal.club || state.clubCard)
+  );
+  return deals.reduce((best, deal) => {
+    if (!best) return deal;
+    return deal.price / deal.threshold < best.price / best.threshold ? deal : best;
+  }, null);
+}
+
 function storeDealFor(productId, store) {
   const deals = storeDealsFor(productId, store);
   const usable = deals.filter((deal) => !deal.club || state.clubCard);
@@ -1214,6 +1227,7 @@ function basketPricingAtStore(store) {
     const shelfPrice = priceFor(row.id, store.id);
     const count = Math.max(1, Math.min(Math.round(row.qty), 99));
     const deal = shelfPrice == null ? null : storeDealFor(row.id, store);
+    const groupDeal = shelfPrice == null ? null : groupedDealFor(row.id, store);
     return {
       row,
       productId: row.id,
@@ -1222,6 +1236,7 @@ function basketPricingAtStore(store) {
       shelfTotal: shelfPrice == null ? 0 : Math.round(shelfPrice * count * 100) / 100,
       total: shelfPrice == null ? 0 : Math.round(shelfPrice * count * 100) / 100,
       deal,
+      groupDeal,
       dealApplied: false,
       dealGroups: 0,
       dealUnits: 0,
@@ -1238,15 +1253,14 @@ function basketPricingAtStore(store) {
   const groups = new Map();
   for (const line of lines) {
     if (line.missing) continue;
-    const key = dealGroupKey(line.deal);
+    const key = dealGroupKey(line.groupDeal);
     if (!key) continue;
-    if (line.deal.club && !state.clubCard) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(line);
   }
 
   for (const group of groups.values()) {
-    const deal = group[0].deal;
+    const deal = group[0].groupDeal;
     const totalQty = group.reduce((sum, line) => sum + line.qty, 0);
     const eligibleQty = deal.limit > 0 ? Math.min(totalQty, deal.limit) : totalQty;
     const dealGroups = Math.floor(eligibleQty / deal.threshold);
@@ -1267,7 +1281,17 @@ function basketPricingAtStore(store) {
     const discount = Math.round((totalShelf - groupTotal) * 100) / 100;
     if (discount <= 0.004) continue;
 
+    /* Pooling must beat the offers each line can use on its own. A club
+       single can be cheaper per unit than the shared offer, so a pool that
+       raises a line's price is not applied. */
+    const independent = group.reduce((sum, line) => {
+      const alone = basketLinePricing(line.productId, store, line.qty);
+      return sum + (alone ? alone.total : line.shelfTotal);
+    }, 0);
+    if (groupTotal >= independent - 0.004) continue;
+
     group.forEach((line) => {
+      line.deal = deal;
       line.grouped = true;
       line.dealUnits = line.promoUnits;
       line.dealRemainder = line.qty - line.promoUnits;
@@ -3060,7 +3084,9 @@ function listItemDetails(row, stores, pricesLoading) {
   if (!product) return null;
   const best = bestBasketOffer(row.id, row.qty);
   const bestKind = best ? priceKind(row.id, best.store.id) : null;
-  const unit = best ? unitPriceFor(product, best.store) : null;
+  // Use the line's own per-unit cost, so a dealt line does not show the
+  // shelf-derived rate beside a price it was not charged at.
+  const unit = best ? unitPriceFor(product, best.store, best.unit) : null;
   const pricePending = !best && pricesLoading;
   const specialsOnly = stores.length > 0 && stores.every((store) => store.specialsOnly);
   const noPrice = stores.length > 0 && !best && !pricesLoading && specialsOnly;
@@ -4503,11 +4529,15 @@ function openProduct(productId) {
                         : kind === "special"
                           ? `weekly special${real?.at ? ` · ${shortDate(real.at)}` : ""}`
                           : "";
-                  const unit = unitPriceFor(product, offer.store);
+                  const unit = unitPriceFor(product, offer.store, offer.price);
+                  const dealRate =
+                    deal && deal.threshold > 1 && (!deal.club || state.clubCard)
+                      ? unitPriceFor(product, offer.store, deal.price / deal.threshold)
+                      : null;
                   return `
                 <tr class="${isCheapest ? "is-best" : ""}">
                   <th scope="row">${escapeHtml(offer.store.name)}<span>${escapeHtml(offer.store.branch)}</span></th>
-                  <td class="dialog__price">${money.format(offer.price)}${note ? `<small class="dialog__checked">${note}</small>` : ""}${deal ? `<small class="dialog__deal">${escapeHtml(dealDetail(deal))}</small>` : ""}${unit ? `<small class="dialog__unit">${escapeHtml(unit.display)}</small>` : ""}</td>
+                  <td class="dialog__price">${money.format(offer.price)}${note ? `<small class="dialog__checked">${note}</small>` : ""}${deal ? `<small class="dialog__deal">${escapeHtml(dealDetail(deal))}</small>` : ""}${unit ? `<small class="dialog__unit">${escapeHtml(unit.display)} at this price</small>` : ""}${dealRate ? `<small class="dialog__unit dialog__unit--deal">${escapeHtml(dealRate.display)} with ${escapeHtml(dealLabel(deal))}</small>` : ""}</td>
                   <td>${isCheapest ? "Cheapest" : `+${money.format(offer.price - cheapestPrice)}`}</td>
                 </tr>`;
                 })
@@ -5663,7 +5693,12 @@ for (const storeId of state.stores) void ensureStorePrices(storeId);
 
 /* Recheck the shelf-price age when a left-open tab comes back into view. */
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") renderPriceFreshness();
+  if (document.visibilityState !== "visible") return;
+  renderPriceFreshness();
+  // A branch whose fetch failed at boot may be reachable now, and a cleared
+  // cache is a reason to ask again. ensureStorePrices() enforces the cooldown
+  // and returns early for a branch that is already loaded.
+  for (const storeId of state.stores) void ensureStorePrices(storeId);
 });
 
 /* Keep the branded splash up briefly so a fast initial render does not make

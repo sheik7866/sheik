@@ -106,6 +106,7 @@ export function boot(seed, { storage = makeStorage(), branches = false, stores =
     return elements.get(id);
   };
 
+  const listeners = new Map();
   const document = {
     readyState: "complete",
     visibilityState: "visible",
@@ -115,8 +116,15 @@ export function boot(seed, { storage = makeStorage(), branches = false, stores =
     querySelector: () => null,
     querySelectorAll: () => [],
     createElement: (tag) => makeElement(tag),
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, handler) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(handler);
+    },
+    removeEventListener(type, handler) {
+      const list = listeners.get(type) || [];
+      const index = list.indexOf(handler);
+      if (index >= 0) list.splice(index, 1);
+    },
   };
 
   const warnings = [];
@@ -169,6 +177,10 @@ export function boot(seed, { storage = makeStorage(), branches = false, stores =
     document,
     warnings,
     run: (code) => vm.runInContext(code, context),
+    /** Deliver a document event, so listeners registered by app.js can be tested. */
+    fireDocument: (type) => {
+      for (const handler of listeners.get(type) || []) handler({ type });
+    },
     /** Replace the sandbox fetch; returns nothing. */
     setFetch: (impl) => {
       sandbox.fetch = impl;
