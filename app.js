@@ -1293,14 +1293,23 @@ function basketPricingAtStore(store) {
     const discount = Math.round((totalShelf - groupTotal) * 100) / 100;
     if (discount <= 0.004) continue;
 
-    /* Pooling must beat the offers each line can use on its own. A club
-       single can be cheaper per unit than the shared offer, so a pool that
-       raises a line's price is not applied. */
-    const independent = group.reduce((sum, line) => {
-      const alone = basketLinePricing(line.productId, store, line.qty);
-      return sum + (alone ? alone.total : line.shelfTotal);
-    }, 0);
-    if (groupTotal >= independent - 0.004) continue;
+    const alone = group.map((line) => basketLinePricing(line.productId, store, line.qty));
+    const independent = alone.reduce(
+      (sum, pricing, index) => sum + (pricing ? pricing.total : group[index].shelfTotal),
+      0
+    );
+    /* If every line's best price alone comes from this same shared offer, that
+       "independent" total uses the shared limit once per line. The pooled
+       total is the only one that honours the limit, so it is used even when it
+       is higher; only a different offer (a cheaper club single) can beat it. */
+    const sameSharedOffer = alone.every(
+      (pricing) =>
+        pricing &&
+        pricing.dealApplied &&
+        dealGroupKey(pricing.deal) === dealGroupKey(deal)
+    );
+    const beatsIndependent = groupTotal < independent - 0.004;
+    if (!beatsIndependent && !sameSharedOffer) continue;
 
     group.forEach((line) => {
       line.deal = deal;
