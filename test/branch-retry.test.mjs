@@ -30,7 +30,7 @@ function seed() {
 }
 
 function priceFile() {
-  return { prices: { "milk-2l": 450 }, deals: {}, checkedAt: "2026-12-09" };
+  return { prices: { "milk-2l": 450 }, deals: {}, checkedAt: "2026-12-08" };
 }
 
 test("a failed branch fetch retries on visibility, only after the cooldown", async () => {
@@ -67,6 +67,11 @@ test("a failed branch fetch retries on visibility, only after the cooldown", asy
   const entry = JSON.parse(JSON.stringify(harness.run(`STORE_PRICE_CACHE.get("branch-1")`)));
   assert.equal(entry.status, "ready", "a good retry must replace the error");
   assert.equal(entry.prices["milk-2l"], 450);
+  assert.equal(
+    harness.elementFor("price-freshness-date").textContent,
+    "8 Dec",
+    "the pill must take the branch date once its file loads"
+  );
 });
 
 test("a hidden tab does not retry", async () => {

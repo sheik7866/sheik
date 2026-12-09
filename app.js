@@ -1444,11 +1444,22 @@ function dealUnitSplit(line) {
 
 function dealDetail(deal) {
   if (!deal) return "";
-  const parts = [dealLabel(deal)];
+  const label = dealLabel(deal);
+  const parts = [label];
   if (deal.threshold > 1) parts.push(`${money.format(deal.price / deal.threshold)} each`);
   if (deal.club) parts.push("with club card");
   if (deal.multiProducts) parts.push("mix & match");
-  if (deal.description) parts.push(deal.description);
+  // Some price lists repeat the offer as the description. Do not print it twice.
+  const description = String(deal.description || "").trim();
+  const core =
+    deal.threshold > 1 ? `${deal.threshold} for ${money.format(deal.price)}` : money.format(deal.price);
+  if (
+    description &&
+    description.toLowerCase() !== label.toLowerCase() &&
+    description.toLowerCase() !== core.toLowerCase()
+  ) {
+    parts.push(description);
+  }
   if (deal.limit && !/limit/i.test(deal.description)) parts.push(`limit ${deal.limit}`);
   return parts.join(" · ");
 }
@@ -3993,6 +4004,10 @@ function renderShopDate() {
 function renderAll() {
   renderStores();
   renderShopDate();
+  // A branch file can arrive after boot with an older date than the
+  // catalogue. The pill must follow it, or the app shows the newer date and
+  // hides how old the branch prices are.
+  renderPriceFreshness();
   el.search.setAttribute(
     "aria-label",
     `Search ${PRODUCTS.length.toLocaleString("en-NZ")} products or enter a barcode`
@@ -4677,6 +4692,12 @@ function openProduct(productId) {
   } else {
     el.dialog.setAttribute("open", "");
   }
+  // A native dialog does not pick an initial focus in every browser, so a
+  // keyboard user can be left outside the content. Focus the dialog itself:
+  // its content re-renders when barcode data arrives, and a child would lose
+  // focus each time.
+  el.dialog.setAttribute("tabindex", "-1");
+  if (typeof el.dialog.focus === "function") el.dialog.focus();
   fitBarcodeWidths(el.dialogContent);
   if (!barcode) void ensureGtins();
 }

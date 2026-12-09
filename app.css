@@ -1080,7 +1080,8 @@ dialog {
   background: #fff;
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 0.94rem;
+  /* 16px stops iOS from zooming the page when the field gets focus. */
+  font-size: 1rem;
   box-shadow: 0 1px 0 rgba(14, 31, 22, 0.03), 0 10px 24px -22px rgba(14, 31, 22, 0.5);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -4973,7 +4974,7 @@ button.grocer-item__price:disabled {
 @media (max-width: 430px) {
   .panel--catalog .shop-search input {
     padding: 0.65rem 3rem 0.65rem 2.45rem;
-    font-size: 0.9rem;
+    font-size: 1rem;
   }
 
   .shop-search .search__icon {

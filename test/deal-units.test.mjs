@@ -64,6 +64,14 @@ test("at quantity one the shelf rate stands", () => {
   assert.equal(item.unit.display, "$0.25/100ml");
 });
 
+test("a description that repeats the label is printed once", () => {
+  const { run } = withBranch();
+  const detail = run(
+    `dealDetail({ threshold: 2, price: 9, club: false, limit: 0, description: "2 for $9.00", multiProducts: false })`
+  );
+  assert.equal(detail.split("2 for $9.00").length - 1, 1, detail);
+});
+
 test("the product dialog separates the shelf rate from the deal rate", () => {
   const harness = withBranch({ qty: 2 });
   harness.run(`openProduct("milk-2l")`);
