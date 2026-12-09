@@ -15,7 +15,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { dealForProduct } from "./deal-utils.mjs";
+import { dealCandidatesForProduct } from "./deal-utils.mjs";
 
 const BRANDS = {
   pns: {
@@ -289,8 +289,9 @@ for (const [id, product] of seen) {
     same += 1;
   }
 
-  const deal = dealForProduct(product, cents);
-  if (deal) deals[id] = deal;
+  // Every usable promotion, not just the single "best" one (PRICE-01).
+  const productDeals = dealCandidatesForProduct(product, cents);
+  if (productDeals.length) deals[id] = productDeals;
 
   if (!baseIds.has(id)) {
     const tree = canonicalTree(product);

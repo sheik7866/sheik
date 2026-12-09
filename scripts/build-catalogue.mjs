@@ -15,7 +15,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { dealForProduct } from "./deal-utils.mjs";
+import { dealCandidatesForProduct } from "./deal-utils.mjs";
 
 const rawDir = process.env.RAW_DIR || "/tmp/foodstuffs";
 const outPath = process.env.OUT || "data/catalogue.js";
@@ -120,8 +120,10 @@ for (const pull of pulls) {
     if (!row.prices[pull.zone]) {
       row.prices[pull.zone] = price;
       row.units[pull.zone] = unitPrice(product);
-      const deal = dealForProduct(product, price);
-      if (deal) row.deals[pull.zone] = deal;
+      // Keep every usable promotion, so a club-only offer cannot hide a
+      // multi-buy the shopper can use without a card (PRICE-01).
+      const productDeals = dealCandidatesForProduct(product, price);
+      if (productDeals.length) row.deals[pull.zone] = productDeals;
     }
   }
 }

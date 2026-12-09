@@ -1,0 +1,68 @@
+name: Browser check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 19 * * *" # 07:15 NZST, after the nightly refresh window
+  pull_request:
+    paths:
+      - "app.js"
+      - "app.html"
+      - "app.css"
+      - "data/**"
+      - "scripts/browser-check.mjs"
+      - "scripts/verify-price-data.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "test/**"
+      - ".github/workflows/browser-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Verify committed price data
+        run: npm run prices:verify
+
+      - name: Start local server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:4173/app.html; then exit 0; fi
+            sleep 1
+          done
+          echo "local server did not start" >&2
+          exit 1
+
+      - name: Browser checks
+        env:
+          BASE_URL: http://127.0.0.1:4173/app.html
+        run: npm run browser:check
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots
+          path: docs/ai-team/screenshots
+          if-no-files-found: warn
