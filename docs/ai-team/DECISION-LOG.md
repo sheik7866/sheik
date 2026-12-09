@@ -13,7 +13,8 @@ and status instead.
 | Date | Prompt (short) | Mode | Roles and how they contributed | Decision | Findings | Files | Approval |
 |---|---|---|---|---|---|---|---|
 | 2026-12-09 | Full repository audit, first mission | A — six separate runs | Chief Architect (consolidation); Code, UI/UX, Price, QA, DevOps, Security each ran separately | Audit accepted; no code change | 60 findings, 15 High | `docs/audit/*`, `docs/ai-team/*` | Not required (no code changed) |
-| 2026-12-09 | Adopt global multi-agent protocol | A — six separate runs | Chief Architect (plan, consolidation); Code, UI/UX, Price, QA, DevOps, Security each ran separately and returned an assessment | Protocol adopted; README loop replaced; charters updated | 9 protocol corrections (below) | `docs/ai-team/*`, `docs/audit/README.md` | Required: none to merge, since no code changed; approval requested for the protocol itself |
+| 2026-12-09 | Adopt global multi-agent protocol | A — six separate runs | Chief Architect (plan, consolidation); Code, UI/UX, Price, QA, DevOps, Security each ran separately and returned an assessment | Protocol adopted; README loop replaced; charters updated | 9 protocol corrections (below) | `docs/ai-team/*`, `docs/audit/README.md` | Approved; committed in `6b00b62` |
+| 2026-12-09 | Week 1: pricing and data-integrity fixes | A — six separate runs, twice | Chief Architect (plan, implementation, consolidation); Code, UI/UX, Price, QA, DevOps, Security each reviewed the plan, then the finished diff | 5 of 7 week-1 items shipped on a branch; PRICE-01 data contract changed with the smoke test in the same change | Blocking: smoke test still read flat tuples; fixed. Non-blocking copy and test gaps fixed | 12 files in `80670ed`; log in the follow-up commit | **Approved by the user; committed in `80670ed`. Merge, push and deploy withheld.** |
 
 ## Significant decisions
 
@@ -116,6 +117,53 @@ and status instead.
   security detail on the public site.
 - **Reviewer:** DevOps, Security.
 - **Evidence:** `.github/workflows/pages.yml:351–360` staging list; `D-security.md` SEC-01 payload.
+
+### D-010 — Week 1 change set: scope, and the deal contract (9 December 2026)
+
+- **Decision:** ship five week-1 items now — basket/deal tests (1.1), shared-list merge (1.3),
+  branch-fetch honesty (1.4), multi-promotion selection (1.5), freshness label (1.7) — plus the
+  receipt half of unit price (1.6). Defer full unit-price/Gtin tests (1.2), the dialog half of
+  1.6, and `PRICE-04` to the next change set.
+- **Alternatives:** do all seven at once. Rejected: the remaining items touch the product dialog
+  markup (UI review) and need a data fixture the refresh produces.
+- **Deal contract:** `scripts/deal-utils.mjs` now emits a list of tuples; `build-catalogue.mjs`
+  and `pull-store-price.mjs` store that list; `app.js` reads a tuple or a list. The smoke test
+  was updated to read both shapes **in the same change**, because the Code and DevOps reviews
+  showed it would otherwise skip every deal check silently after the next refresh.
+- **Reversible?** Yes: revert the six source files; committed data keeps the old tuple shape and
+  the app still reads it.
+- **Reviewer:** Price (no veto), QA, DevOps, Code.
+- **Evidence:** `docs/audit/C-bugs.md` BUG-01/02, PRICE-01/02/09; `test/pricing-basket.test.mjs`.
+
+### D-011 — A shared link merges, it does not replace (9 December 2026)
+
+- **Decision:** opening a shared list adds its items, quantities capped at 99, stores added up to
+  the cap, with an 8-second Undo. No confirmation dialog was added.
+- **Alternatives:** ask "replace or add?" with a new dialog. Rejected for this change: it needed
+  new markup, CSS and focus handling, and the destructive path had to ship first.
+- **Reason:** the defect was data loss. Adding is the only behaviour that cannot lose the
+  shopper's list, and Undo covers the mis-tap.
+- **Known limit:** if storage is already failing, the assertive warning owns the toast and the
+  Undo action is not shown; the merge stays in memory and the warning is the higher priority.
+- **Reviewer:** Security (no objection), UI/UX (no blocking objection).
+
+### D-012 — Week 1 approved and committed on the feature branch (9 December 2026)
+
+- **Decision:** the user approved committing the complete Week 1 result on the existing feature
+  branch, with the message `fix: merge shared lists and keep branch prices honest`. The commit is
+  `80670ede93e4d146aa7d13d07fcba59967e6eb5b`, 12 files, on
+  `freebuff/d300e2b694f966bfd3c44285`.
+- **What is in it:** `app.js`, `scripts/deal-utils.mjs`, `scripts/build-catalogue.mjs`,
+  `scripts/pull-store-price.mjs`, `scripts/smoke-live.mjs`, `docs/audit/A-architecture.md`,
+  `docs/audit/I-roadmap.md`, and the five test files (four suites plus the harness).
+- **State at commit:** `npm test` 40/40 pass; `node --check` clean on every changed script.
+- **Not done, by instruction:** no merge into `main`, no push, no deploy. `main` is untouched at
+  `c933ced`.
+- **Reversible?** Yes. Reverting `80670ed` restores the previous app, scripts and tests; the
+  committed price data was never changed.
+- **Reviewer:** the user (approval), Chief Architect (commit and verification).
+- **Evidence:** `git log -1 --format=%H` = `80670ed…`; working tree clean after the follow-up log
+  commit; `npm test` 40/40.
 
 ## Cross-review record (step 6)
 
