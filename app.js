@@ -821,6 +821,7 @@ const el = {
   coverageLine: document.getElementById("coverage-line"),
   staleBanner: document.getElementById("stale-banner"),
   priceFreshness: document.getElementById("price-freshness"),
+  priceFreshnessLabel: document.getElementById("price-freshness-label"),
   priceFreshnessDate: document.getElementById("price-freshness-date"),
   priceFreshnessAge: document.getElementById("price-freshness-age"),
   proToggle: document.getElementById("pro-toggle"),
@@ -5642,10 +5643,10 @@ function renderCoverageLine() {
    selected branch's own file, and the published date of a specials-only or
    Woolworths branch. The header must describe the oldest of these, not just
    Foodstuffs. */
-function priceDataDates(stores = selectedStores()) {
-  const dates = [];
+function priceDataSources(stores = selectedStores()) {
+  const sources = [];
   const catalogueDay = aucklandDay(CATALOGUE?.fetchedAt || IMPORTS[0]?.fetchedAt);
-  if (catalogueDay) dates.push(catalogueDay);
+  if (catalogueDay) sources.push({ chain: "Foodstuffs", day: catalogueDay });
   for (const store of stores) {
     if (!store) continue;
     // A base branch publishes no branch file; its prices are the catalogue's.
@@ -5654,9 +5655,23 @@ function priceDataDates(stores = selectedStores()) {
     let iso = entry?.status === "ready" ? entry.checkedAt : "";
     if (!iso && (store.specialsOnly || store.chain === "wow")) iso = store.checkedAt;
     const day = aucklandDay(iso);
-    if (day) dates.push(day);
+    if (day) sources.push({ chain: store.chain === "wow" ? "Woolworths" : "Foodstuffs", day });
   }
-  return dates;
+  return sources;
+}
+
+function priceDataDates(stores = selectedStores()) {
+  return priceDataSources(stores).map((source) => source.day);
+}
+
+/* Which chains sit on the oldest date, so the warning can name them. */
+function priceStaleSources(day, stores = selectedStores()) {
+  const names = [];
+  for (const source of priceDataSources(stores)) {
+    if (source.day !== day || names.includes(source.chain)) continue;
+    names.push(source.chain);
+  }
+  return names;
 }
 
 /* The real check times behind the dates above, for the info line. A date alone
@@ -5691,18 +5706,36 @@ function daysSince(iso) {
 /* The pill keeps the date visible; this banner states the consequence on the
    days the nightly refresh has not landed. It is driven by the same Auckland
    date comparison, so the two can never disagree. */
-function renderStaleBanner(age, long) {
+function renderStaleBanner(age, long, names = []) {
   if (!el.staleBanner) return;
   if (typeof age !== "number" || age < 1) {
     el.staleBanner.hidden = true;
     return;
   }
   const ageText = age === 1 ? "1 day" : `${age} days`;
+  // The Foodstuffs catalogue is what the app calls shelf prices; Woolworths
+  // keeps its own name so the warning can point at the chain that is behind.
+  const labels = names.map((name) => (name === "Foodstuffs" ? "Shelf" : name));
+  const subject =
+    labels.length === 1
+      ? `${labels[0]} prices are`
+      : labels.length > 1
+        ? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]} prices are`
+        : "A price source is";
   el.staleBanner.textContent =
-    `A price source is from ${long} — ${ageText} old. ` +
-    `The nightly refresh has not updated it yet, so prices may have changed.`;
+    `${subject} from ${long} — ${ageText} old. ` +
+    `No newer price list has been published, so prices may have changed.`;
   el.staleBanner.hidden = false;
 }
+
+/* The two chains move on different clocks. The Foodstuffs catalogue publishes
+   after midnight; Woolworths only moves when Grocer publishes its morning
+   snapshot, so one "every night after midnight" line was wrong for it. */
+const PRICE_REFRESH_NOTES = {
+  Foodstuffs: "Shelf prices refresh every night after midnight, NZ time.",
+  Woolworths:
+    "Woolworths prices come from Grocer's daily snapshot, which updates around 5 am NZ time.",
+};
 
 function renderPriceFreshness() {
   if (!el.priceFreshness) return;
@@ -5720,16 +5753,30 @@ function renderPriceFreshness() {
     year: "numeric",
     timeZone: "Pacific/Auckland",
   }).format(new Date(`${day}T00:00:00Z`));
+  const names = priceStaleSources(day);
+  const named = names.length === 1 && names[0] === "Woolworths";
+  if (el.priceFreshnessLabel) {
+    el.priceFreshnessLabel.textContent = named ? "Woolworths prices" : "Shelf prices";
+  }
   el.priceFreshnessDate.textContent = shortDate(day);
   el.priceFreshnessAge.textContent =
     stale ? `· ${age === 1 ? "1 day" : `${age} days`} old` : "";
   el.priceFreshnessAge.hidden = !el.priceFreshnessAge.textContent;
   el.priceFreshness.classList.toggle("is-stale", stale);
+  // Name every chain on the oldest date, so a Woolworths tooltip never claims
+  // the Foodstuffs after-midnight clock.
+  const chains = names.length ? names : ["Foodstuffs"];
+  const subjects = chains.map((chain) => (chain === "Foodstuffs" ? "Shelf" : chain));
+  const subject =
+    subjects.length === 1
+      ? `${subjects[0]} prices`
+      : `${subjects.slice(0, -1).join(", ")} and ${subjects[subjects.length - 1]} prices`;
+  const notes = chains.map((chain) => PRICE_REFRESH_NOTES[chain]).filter(Boolean).join(" ");
   el.priceFreshness.title = stale
-    ? `Shelf prices were last refreshed on ${long}, ${age === 1 ? "a day" : `${age} days`} ago. They refresh every night after midnight, NZ time.`
-    : `Shelf prices were refreshed on ${long}. They refresh every night after midnight, NZ time.`;
+    ? `${subject} were last refreshed on ${long}, ${age === 1 ? "a day" : `${age} days`} ago. ${notes}`
+    : `${subject} were refreshed on ${long}. ${notes}`;
   el.priceFreshness.hidden = false;
-  renderStaleBanner(age, long);
+  renderStaleBanner(age, long, names);
 }
 
 function renderImportBanner() {

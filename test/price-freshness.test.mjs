@@ -75,6 +75,25 @@ test("the check label reports the oldest branch check, not the newest", () => {
   assert.doesNotMatch(label, /1:00\s*pm/i, `the label must not invent a time, got "${label}"`);
 });
 
+test("a stale Foodstuffs catalogue still reads as shelf prices", () => {
+  const harness = boot(baseState({ stores: ["pns:branch-1"] }), { stores: [FOODSTUFFS] });
+  harness.run(
+    `STORE_PRICE_CACHE.set("branch-1", { status: "ready", prices: {}, deals: {}, checkedAt: "2026-12-07T17:24:00Z" });`
+  );
+  harness.run(`todayIso = () => "2026-12-10"`);
+
+  harness.run(`renderPriceFreshness()`);
+  assert.equal(harness.elementFor("price-freshness-label").textContent, "Shelf prices");
+  assert.match(harness.elementFor("stale-banner").textContent, /Shelf prices are from 8 Dec 2026/);
+  assert.doesNotMatch(harness.elementFor("stale-banner").textContent, /Woolworths/);
+  assert.match(
+    harness.elementFor("price-freshness").title,
+    /every night after midnight/,
+    "a shelf-price tooltip keeps the catalogue's clock"
+  );
+  assert.doesNotMatch(harness.elementFor("price-freshness").title, /Grocer/);
+});
+
 test("the pill and info line show the Auckland date and real check time", () => {
   const liveCheck = "2026-12-07T17:27:14.000Z";
   const harness = boot(baseState({ stores: ["wow:5001"] }), {
@@ -90,9 +109,43 @@ test("the pill and info line show the Auckland date and real check time", () => 
   harness.run(`renderPriceFreshness()`);
   assert.equal(harness.elementFor("price-freshness-date").textContent, "8 Dec");
   assert.equal(harness.elementFor("price-freshness-age").textContent, "· 2 days old");
+  assert.equal(
+    harness.elementFor("price-freshness-label").textContent,
+    "Woolworths prices",
+    "the pill must name the stale chain"
+  );
   assert.match(
     harness.elementFor("stale-banner").textContent,
-    /A price source is from 8 Dec 2026 — 2 days old/,
-    "the stale banner must agree with the pill"
+    /Woolworths prices are from 8 Dec 2026 — 2 days old/,
+    "the stale banner must name the chain and agree with the pill"
   );
+  assert.doesNotMatch(
+    harness.elementFor("stale-banner").textContent,
+    /A price source/,
+    "a single stale chain must be named"
+  );
+  const title = harness.elementFor("price-freshness").title;
+  assert.match(
+    title,
+    /Woolworths prices come from Grocer's daily snapshot, which updates around 5 am NZ time/,
+    `the tooltip must say when Woolworths data really updates, got "${title}"`
+  );
+  assert.doesNotMatch(
+    title,
+    /every night after midnight/,
+    `a Woolworths tooltip must not claim the after-midnight clock, got "${title}"`
+  );
+});
+
+test("a fresh Woolworths tooltip still says when Grocer updates its snapshot", () => {
+  const harness = boot(baseState({ stores: ["wow:5001"] }), {
+    stores: [{ ...WOOLWORTHS, checkedAt: "2026-12-07T17:27:14.000Z" }],
+  });
+  harness.run(`todayIso = () => "2026-12-08"`);
+  harness.run(`renderPriceFreshness()`);
+
+  const title = harness.elementFor("price-freshness").title;
+  assert.match(title, /Grocer's daily snapshot/, `expected the Grocer clock, got "${title}"`);
+  assert.doesNotMatch(title, /every night after midnight/);
+  assert.equal(harness.elementFor("stale-banner").hidden, true);
 });
