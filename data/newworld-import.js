@@ -1,6 +1,6 @@
 /* A small, dated New World price import.
    Shelf prices were read from New World's public online store pages for the
-   Point Chevalier store on 2026-12-13 (the demo's New World branch now matches
+   Point Chevalier store on 2026-12-14 (the demo's New World branch now matches
    this store). Club Deal prices are excluded: where a product had a member
    price, the regular shelf price is recorded instead so the comparison stays
    like-for-like.
@@ -9,8 +9,8 @@ window.GROCER_NEWWORLD_IMPORT = {
   storeId: "newworld",
   store: "New World",
   branch: "Point Chevalier",
-  fetchedAt: "2026-12-13",
-  checkedAt: "2026-12-12T20:36:46.330Z",
+  fetchedAt: "2026-12-14",
+  checkedAt: "2026-12-14T02:28:51.437Z",
   source: "https://www.newworld.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -58,8 +58,8 @@ window.GROCER_NEWWORLD_IMPORT = {
     "bananas-kg": {
       name: "Bananas",
       size: "1kg",
-      price: 3.89,
-      unit: "$3.89/1kg",
+      price: 3.99,
+      unit: "$3.99/1kg",
       sku: "5046542_kgm_000nw",
     },
     "carrots-kg": {

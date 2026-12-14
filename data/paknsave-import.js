@@ -1,6 +1,6 @@
 /* A small, dated PAK'nSAVE price import.
    Shelf prices were read from PAK'nSAVE's public online store pages for the
-   Mt Albert store on 2026-12-13, one category page at a time. Only products
+   Mt Albert store on 2026-12-14, one category page at a time. Only products
    that matched a demo staple like-for-like were kept, so 28 of 34 demo
    products have a real shelf price; everything else stays an estimate.
    These are one store's prices on one day: treat them as dated, not live. */
@@ -8,8 +8,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
   storeId: "paknsave",
   store: "PAK'nSAVE",
   branch: "Mt Albert",
-  fetchedAt: "2026-12-13",
-  checkedAt: "2026-12-12T20:36:46.330Z",
+  fetchedAt: "2026-12-14",
+  checkedAt: "2026-12-14T02:28:51.437Z",
   source: "https://www.paknsave.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -36,8 +36,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "yoghurt-1kg": {
       name: "Fresh 'n Fruity Greek Natural Thick 'n Creamy Yoghurt",
       size: "1kg",
-      price: 5,
-      unit: "$0.50/100g",
+      price: 7.29,
+      unit: "$0.73/100g",
       sku: "5281810_ea_000pns",
     },
     "bread-toast": {
@@ -57,15 +57,15 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "pasta-500": {
       name: "Diamond Spaghetti Pasta",
       size: "500g",
-      price: 2.39,
-      unit: "$0.48/100g",
+      price: 2.69,
+      unit: "$0.54/100g",
       sku: "5002634_ea_000pns",
     },
     "beans-420": {
       name: "Wattie's Baked Beans In Tomato Sauce",
       size: "420g",
-      price: 2.39,
-      unit: "$0.57/100g",
+      price: 1.79,
+      unit: "$0.43/100g",
       sku: "5001949_ea_000pns",
     },
     "rice-1kg": {
@@ -92,8 +92,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "icecream-2l": {
       name: "Tip Top Creamy Vanilla Ice Cream",
       size: "2L",
-      price: 7.49,
-      unit: "$0.37/100ml",
+      price: 4.79,
+      unit: "$0.24/100ml",
       sku: "5027951_ea_000pns",
     },
     "chips-150": {
@@ -106,8 +106,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "chocolate-180": {
       name: "Cadbury Dairy Milk Chocolate Block",
       size: "180g",
-      price: 4.39,
-      unit: "$2.44/100g",
+      price: 5.89,
+      unit: "$3.27/100g",
       sku: "5249650_ea_000pns",
     },
     "laundry-1kg": {
@@ -120,8 +120,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "dish-1l": {
       name: "Ecostore Lemon Dish Liquid",
       size: "1L",
-      price: 5.69,
-      unit: "$0.57/100ml",
+      price: 7.89,
+      unit: "$0.79/100ml",
       sku: "5018250_ea_000pns",
     },
     "carrots-kg": {
@@ -204,8 +204,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "toothpaste": {
       name: "Oral-B Pro Health Advanced Whitening Mint Toothpaste",
       size: "110g",
-      price: 2.69,
-      unit: "$2.45/100g",
+      price: 4.99,
+      unit: "$4.54/100g",
       sku: "5208179_ea_000pns",
     },
   },
