@@ -1,6 +1,6 @@
 /* A small, dated New World price import.
    Shelf prices were read from New World's public online store pages for the
-   Point Chevalier store on 2026-12-18 (the demo's New World branch now matches
+   Point Chevalier store on 2026-12-19 (the demo's New World branch now matches
    this store). Club Deal prices are excluded: where a product had a member
    price, the regular shelf price is recorded instead so the comparison stays
    like-for-like.
@@ -9,8 +9,8 @@ window.GROCER_NEWWORLD_IMPORT = {
   storeId: "newworld",
   store: "New World",
   branch: "Point Chevalier",
-  fetchedAt: "2026-12-18",
-  checkedAt: "2026-12-17T17:13:23.018Z",
+  fetchedAt: "2026-12-19",
+  checkedAt: "2026-12-18T16:44:34.860Z",
   source: "https://www.newworld.co.nz/shop/category/",
   items: {
     "milk-2l": {
