@@ -1,6 +1,6 @@
 /* A small, dated New World price import.
    Shelf prices were read from New World's public online store pages for the
-   Point Chevalier store on 2026-12-20 (the demo's New World branch now matches
+   Point Chevalier store on 2026-12-21 (the demo's New World branch now matches
    this store). Club Deal prices are excluded: where a product had a member
    price, the regular shelf price is recorded instead so the comparison stays
    like-for-like.
@@ -9,8 +9,8 @@ window.GROCER_NEWWORLD_IMPORT = {
   storeId: "newworld",
   store: "New World",
   branch: "Point Chevalier",
-  fetchedAt: "2026-12-20",
-  checkedAt: "2026-12-19T15:51:21.136Z",
+  fetchedAt: "2026-12-21",
+  checkedAt: "2026-12-20T16:05:58.597Z",
   source: "https://www.newworld.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -65,8 +65,8 @@ window.GROCER_NEWWORLD_IMPORT = {
     "carrots-kg": {
       name: "Carrots",
       size: "1kg",
-      price: 2.79,
-      unit: "$2.79/1kg",
+      price: 2.99,
+      unit: "$2.99/1kg",
       sku: "5039965_kgm_000nw",
     },
     "pasta-500": {
@@ -156,7 +156,7 @@ window.GROCER_NEWWORLD_IMPORT = {
     "avocado-each": {
       name: "Avocado",
       size: "each",
-      price: 1.79,
+      price: 1.99,
       unit: null,
       sku: "5028110_ea_000nw",
     },
