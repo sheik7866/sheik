@@ -1,6 +1,6 @@
 /* A small, dated PAK'nSAVE price import.
    Shelf prices were read from PAK'nSAVE's public online store pages for the
-   Mt Albert store on 2026-12-21, one category page at a time. Only products
+   Mt Albert store on 2026-12-22, one category page at a time. Only products
    that matched a demo staple like-for-like were kept, so 28 of 34 demo
    products have a real shelf price; everything else stays an estimate.
    These are one store's prices on one day: treat them as dated, not live. */
@@ -8,8 +8,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
   storeId: "paknsave",
   store: "PAK'nSAVE",
   branch: "Mt Albert",
-  fetchedAt: "2026-12-21",
-  checkedAt: "2026-12-20T16:05:58.597Z",
+  fetchedAt: "2026-12-22",
+  checkedAt: "2026-12-21T20:12:41.269Z",
   source: "https://www.paknsave.co.nz/shop/category/",
   items: {
     "milk-2l": {
@@ -78,8 +78,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "weebix-750": {
       name: "Sanitarium Weet-Bix Breakfast Cereal",
       size: "750g",
-      price: 5.69,
-      unit: "$0.76/100g",
+      price: 6.59,
+      unit: "$0.88/100g",
       sku: "5002800_ea_000pns",
     },
     "peas-1kg": {
@@ -155,7 +155,7 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "avocado-each": {
       name: "Avocado",
       size: "each",
-      price: 1.39,
+      price: 1.59,
       unit: null,
       sku: "5028110_ea_000pns",
     },
@@ -169,8 +169,8 @@ window.GROCER_PAKNSAVE_IMPORT = {
     "tomatoes-kg": {
       name: "Loose Red Tomatoes",
       size: "1kg",
-      price: 2.99,
-      unit: "$2.99/1kg",
+      price: 3.29,
+      unit: "$3.29/1kg",
       sku: "5040098_kgm_000pns",
     },
     "bacon-250": {
