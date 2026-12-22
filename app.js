@@ -5309,16 +5309,27 @@ async function handleScanCode(raw, options) {
   return { handled: false, message: "Couldn't reach Open Food Facts. Check your connection and try again." };
 }
 
+/* Pick a sample barcode from a staple that has one verified GTIN, so the
+   sample button always has a real product to find. */
+async function sampleBarcodeCode() {
+  await ensureGtins();
+  const choices = DEMO_PRODUCTS.filter((product) => normalizeGtin(product.code));
+  if (!choices.length) return "";
+  return choices[Math.floor(Math.random() * choices.length)].code;
+}
+
 const scanButton = document.getElementById("scan-button");
 if (scanButton) {
-  scanButton.addEventListener("click", async () => {
+  scanButton.addEventListener("click", () => {
     if (typeof window.GrocerScan !== "function") {
       toast("The camera scanner isn't available in this browser.");
       return;
     }
-    await ensureGtins();
-    const demo = DEMO_PRODUCTS[Math.floor(Math.random() * DEMO_PRODUCTS.length)];
-    window.GrocerScan({ onCode: handleScanCode, demoCode: demo.code });
+    // Start the camera inside the tap: some mobile browsers only allow camera
+    // access from a direct gesture. GTINs load in the background; a scan waits
+    // for them before it matches a product.
+    void ensureGtins();
+    window.GrocerScan({ onCode: handleScanCode, demoCode: sampleBarcodeCode });
   });
 }
 

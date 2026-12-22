@@ -30,7 +30,6 @@
   let onCode = null;
   let demoCode = "";
   let lastCode = "";
-  let lastAt = 0;
   let decoderPromise = null;
   let starting = false;
   let switching = false;
@@ -161,6 +160,7 @@
       }
       controls = null;
     }
+    const oldReader = reader;
     reader = null;
 
     const stream = video.srcObject;
@@ -168,6 +168,15 @@
       stream.getTracks().forEach((track) => track.stop());
     }
     video.srcObject = null;
+    // This ZXing build returns no controls from decodeFromConstraints, so the
+    // decode loop keeps running until the reader itself is reset.
+    if (oldReader) {
+      try {
+        oldReader.reset();
+      } catch {
+        /* already stopped */
+      }
+    }
     hideTools();
   }
 
@@ -194,16 +203,13 @@
   function handleRead(text, options) {
     const code = String(text || "").trim();
     if (!code) return;
-    const now = Date.now();
     const force = Boolean(options && options.force);
     const sameCode = code === lastCode;
-    const withinCooldown = now - lastAt < 1500;
     // Track every read, so a barcode held in frame never becomes "new" again.
     lastCode = code;
-    lastAt = now;
     // Ignore the same barcode arriving frame after frame, but allow a
-    // deliberate second scan once it has left the frame (or from the demo button).
-    if (!force && sameCode && withinCooldown) return;
+    // deliberate second scan once it has left the frame (or from the sample button).
+    if (!force && sameCode) return;
 
     const outcome = typeof onCode === "function" ? onCode(code, { addToList: addMode }) : null;
 
@@ -259,6 +265,11 @@
       const ZXing = await loadDecoder();
       reader = new ZXing.BrowserMultiFormatReader(null, 240);
       controls = await reader.decodeFromConstraints(constraints, video, (result) => {
+        // Frames are arriving; the startup watchdog is no longer needed.
+        if (watchdog && video.videoWidth > 0) {
+          clearTimeout(watchdog);
+          watchdog = 0;
+        }
         if (result) {
           absentSince = 0;
           handleRead(result.getText());
@@ -333,7 +344,6 @@
     onCode = options && options.onCode;
     demoCode = (options && options.demoCode) || "";
     lastCode = "";
-    lastAt = 0;
     absentSince = 0;
     deviceIndex = 0;
     devices = [];
@@ -379,9 +389,23 @@
   dialog.addEventListener("close", stopStream);
   dialog.addEventListener("cancel", stopStream);
 
-  demoBtn?.addEventListener("click", () => {
-    if (!demoCode) return;
-    handleRead(demoCode, { force: true });
+  demoBtn?.addEventListener("click", async () => {
+    const pending = typeof demoCode === "function" ? demoCode() : demoCode;
+    if (pending && typeof pending.then === "function") {
+      setStatus("Loading the sample barcode…", "info");
+    }
+    let code = "";
+    try {
+      code = String((await pending) || "").trim();
+    } catch {
+      code = "";
+    }
+    if (!code) {
+      setStatus("A sample barcode isn't ready. Type a barcode in the search box instead.", "warn");
+      hintEl.textContent = "You can still type a barcode in the search box.";
+      return;
+    }
+    handleRead(code, { force: true });
   });
 
   // Warm the decoder in the background so the camera starts inside the user's
